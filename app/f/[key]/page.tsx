@@ -19,37 +19,37 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   }
   const meta: FileInfo = await res.json()
   const expireTime = new Date(`${meta.expire_time}Z`)
-  const expireLocal = expireTime.toLocaleString('zh-CN', { hour12: false })
+  const expireLocal = expireTime.toLocaleString('en-US', { hour12: false })
   const expired = expireTime <= new Date()
   const exhausted = meta.downloads === 0
 
   return (
     <main>
       <div className="card">
-        <h1>文件分享</h1>
-        <p className="sub">来自 File Drop</p>
+        <h1>File share</h1>
+        <p className="sub">From File Drop</p>
         <div className="meta-list">
           <div>
-            <span className="k">文件名</span>
+            <span className="k">Filename</span>
             <span className="v">{meta.filename}</span>
           </div>
           <div>
-            <span className="k">大小</span>
+            <span className="k">Size</span>
             <span className="v">{formatSize(meta.size)}</span>
           </div>
           <div>
-            <span className="k">有效期至</span>
+            <span className="k">Expires at</span>
             <span className="v">{expireLocal}</span>
           </div>
         </div>
         {expired || exhausted ? (
-          <p className="notice">{expired ? '链接已过期' : '下载次数已用完'}</p>
+          <p className="notice">{expired ? 'This link has expired' : 'Download limit reached'}</p>
         ) : (
           <>
             <a className="download" href={`/api/file/${encodeURIComponent(key)}`}>
-              下载文件
+              Download file
             </a>
-            <p className="notice">过期后链接自动失效</p>
+            <p className="notice">Link stops working at expiry</p>
           </>
         )}
       </div>

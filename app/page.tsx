@@ -22,8 +22,8 @@ export default function Home() {
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100))
       }
-      xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(`上传失败（${xhr.status}）`)))
-      xhr.onerror = () => reject(new Error('网络中断，请重新上传'))
+      xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)))
+      xhr.onerror = () => reject(new Error('Network error, please retry'))
       xhr.send(body)
     })
   }
@@ -44,18 +44,18 @@ export default function Home() {
         }),
       })
       if (res.status === 401 || res.status === 403) {
-        setError('请先登录管理后台')
+        setError('Sign in to the admin console first')
         return
       }
       if (!res.ok) {
         const detail = await res.json().then((d) => d.detail, () => null)
-        throw new Error(typeof detail === 'string' ? detail : `请求失败（${res.status}）`)
+        throw new Error(typeof detail === 'string' ? detail : `Request failed (${res.status})`)
       }
       const { key, put_url } = await res.json()
       await putFile(put_url, file)
       setShareUrl(`${location.origin}/f/${key}`)
     } catch (e) {
-      setError(e instanceof Error ? e.message : '上传失败')
+      setError(e instanceof Error ? e.message : 'Upload failed')
     } finally {
       setProgress(null)
     }
@@ -71,11 +71,11 @@ export default function Home() {
     return (
       <main>
         <div className="card">
-          <h1>上传成功</h1>
-          <p className="sub">链接和二维码在有效期内可下载</p>
+          <h1>Upload complete</h1>
+          <p className="sub">Link and QR code valid until expiry</p>
           <div className="link-row">
             <input type="text" readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
-            <button onClick={copyUrl}>{copied ? '已复制' : '复制'}</button>
+            <button onClick={copyUrl}>{copied ? 'Copied' : 'Copy'}</button>
           </div>
           <div className="qr">
             <QRCodeSVG value={shareUrl} size={160} />
@@ -87,7 +87,7 @@ export default function Home() {
               setShareUrl('')
             }}
           >
-            再传一个
+            Upload another
           </button>
         </div>
       </main>
@@ -98,7 +98,7 @@ export default function Home() {
     <main>
       <div className="card">
         <h1>File Drop</h1>
-        <p className="sub">文件仅在有效期内可下载，大文件上传期间请勿关闭页面</p>
+        <p className="sub">Downloads work until expiry. Keep this page open during large uploads.</p>
         <div
           className={`dropzone${file ? ' has-file' : ''}`}
           onClick={() => inputRef.current?.click()}
@@ -115,7 +115,7 @@ export default function Home() {
               <div>{formatSize(file.size)}</div>
             </>
           ) : (
-            '点击选择或拖入文件'
+            'Click to choose or drop a file'
           )}
           <input
             ref={inputRef}
@@ -125,25 +125,25 @@ export default function Home() {
           />
         </div>
         <label className="field">
-          有效期
+          Expires in
           <select value={expireDays} onChange={(e) => setExpireDays(Number(e.target.value))}>
-            <option value={1}>1 天</option>
-            <option value={7}>7 天</option>
-            <option value={30}>30 天</option>
+            <option value={1}>1 day</option>
+            <option value={7}>7 days</option>
+            <option value={30}>30 days</option>
           </select>
         </label>
         <label className="field">
-          最大下载次数（留空不限）
+          Max downloads (blank for unlimited)
           <input
             type="number"
             min={1}
-            placeholder="不限"
+            placeholder="Unlimited"
             value={maxDownloads}
             onChange={(e) => setMaxDownloads(e.target.value)}
           />
         </label>
         <button className="primary" onClick={upload} disabled={!file || progress !== null}>
-          {progress === null ? '上传' : `上传中 ${progress}%`}
+          {progress === null ? 'Upload' : `Uploading ${progress}%`}
         </button>
         {progress !== null && (
           <div className="progress-track">
