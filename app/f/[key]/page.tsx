@@ -1,0 +1,48 @@
+import { notFound } from 'next/navigation'
+import { formatSize } from '@/lib/format'
+
+export const dynamic = 'force-dynamic'
+
+interface FileInfo {
+  filename: string
+  size: number
+  expire_time: string
+}
+
+export default async function SharePage({ params }: { params: Promise<{ key: string }> }) {
+  const { key } = await params
+  const apiUrl = process.env.API_URL ?? 'http://localhost:8000'
+  const res = await fetch(`${apiUrl}/file/info/${encodeURIComponent(key)}`, { cache: 'no-store' })
+  if (!res.ok) {
+    notFound()
+  }
+  const meta: FileInfo = await res.json()
+  const expireLocal = new Date(`${meta.expire_time}Z`).toLocaleString('zh-CN', { hour12: false })
+
+  return (
+    <main>
+      <div className="card">
+        <h1>文件分享</h1>
+        <p className="sub">来自 File Drop</p>
+        <div className="meta-list">
+          <div>
+            <span className="k">文件名</span>
+            <span className="v">{meta.filename}</span>
+          </div>
+          <div>
+            <span className="k">大小</span>
+            <span className="v">{formatSize(meta.size)}</span>
+          </div>
+          <div>
+            <span className="k">有效期至</span>
+            <span className="v">{expireLocal}</span>
+          </div>
+        </div>
+        <a className="download" href={`/api/file/${encodeURIComponent(key)}`}>
+          下载文件
+        </a>
+        <p className="notice">过期后链接自动失效</p>
+      </div>
+    </main>
+  )
+}
