@@ -53,7 +53,7 @@ export default function Home() {
       }
       const { key, put_url } = await res.json()
       await putFile(put_url, file)
-      setShareUrl(`${location.origin}/f/${key}`)
+      setShareUrl(`${location.origin}/file/${key}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
     } finally {
