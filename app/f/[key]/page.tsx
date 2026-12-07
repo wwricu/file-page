@@ -7,6 +7,7 @@ interface FileInfo {
   filename: string
   size: number
   expire_time: string
+  downloads: number | null
 }
 
 export default async function SharePage({ params }: { params: Promise<{ key: string }> }) {
@@ -17,7 +18,10 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
     notFound()
   }
   const meta: FileInfo = await res.json()
-  const expireLocal = new Date(`${meta.expire_time}Z`).toLocaleString('zh-CN', { hour12: false })
+  const expireTime = new Date(`${meta.expire_time}Z`)
+  const expireLocal = expireTime.toLocaleString('zh-CN', { hour12: false })
+  const expired = expireTime <= new Date()
+  const exhausted = meta.downloads === 0
 
   return (
     <main>
@@ -38,10 +42,16 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
             <span className="v">{expireLocal}</span>
           </div>
         </div>
-        <a className="download" href={`/api/file/${encodeURIComponent(key)}`}>
-          下载文件
-        </a>
-        <p className="notice">过期后链接自动失效</p>
+        {expired || exhausted ? (
+          <p className="notice">{expired ? '链接已过期' : '下载次数已用完'}</p>
+        ) : (
+          <>
+            <a className="download" href={`/api/file/${encodeURIComponent(key)}`}>
+              下载文件
+            </a>
+            <p className="notice">过期后链接自动失效</p>
+          </>
+        )}
       </div>
     </main>
   )
