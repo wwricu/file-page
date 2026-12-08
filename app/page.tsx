@@ -49,7 +49,8 @@ export default function Home() {
       }
       if (!res.ok) {
         const detail = await res.json().then((d) => d.detail, () => null)
-        throw new Error(typeof detail === 'string' ? detail : `Request failed (${res.status})`)
+        const message = typeof detail === 'string' ? detail : detail?.[0]?.msg
+        throw new Error(message ?? `Request failed (${res.status})`)
       }
       const { key, put_url } = await res.json()
       await putFile(put_url, file)
@@ -72,7 +73,6 @@ export default function Home() {
       <main>
         <div className="card">
           <h1>Upload complete</h1>
-          <p className="sub">Link and QR code valid until expiry</p>
           <div className="link-row">
             <input type="text" readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
             <button onClick={copyUrl}>{copied ? 'Copied' : 'Copy'}</button>
@@ -80,15 +80,6 @@ export default function Home() {
           <div className="qr">
             <QRCodeSVG value={shareUrl} size={160} />
           </div>
-          <button
-            className="ghost"
-            onClick={() => {
-              setFile(null)
-              setShareUrl('')
-            }}
-          >
-            Upload another
-          </button>
         </div>
       </main>
     )
@@ -98,7 +89,6 @@ export default function Home() {
     <main>
       <div className="card">
         <h1>File Drop</h1>
-        <p className="sub">Downloads work until expiry. Keep this page open during large uploads.</p>
         <div
           className={`dropzone${file ? ' has-file' : ''}`}
           onClick={() => inputRef.current?.click()}
@@ -133,7 +123,7 @@ export default function Home() {
           </select>
         </label>
         <label className="field">
-          Max downloads (blank for unlimited)
+          Max downloads
           <input
             type="number"
             min={1}

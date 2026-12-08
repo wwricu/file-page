@@ -27,7 +27,6 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
     <main>
       <div className="card">
         <h1>File share</h1>
-        <p className="sub">From File Drop</p>
         <div className="meta-list">
           <div>
             <span className="k">Filename</span>
@@ -49,7 +48,6 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
             <a className="download" href={`/api/file/${encodeURIComponent(key)}`}>
               Download file
             </a>
-            <p className="notice">Link stops working at expiry</p>
           </>
         )}
       </div>
