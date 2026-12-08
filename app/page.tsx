@@ -1,10 +1,11 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { formatSize } from '@/lib/format'
 
 export default function Home() {
+  const [authed, setAuthed] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [expireDays, setExpireDays] = useState(7)
@@ -13,6 +14,17 @@ export default function Home() {
   const [shareUrl, setShareUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    fetch('/api/file/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      cache: 'no-store',
+    })
+      .then((res) => setAuthed(res.status !== 401 && res.status !== 403))
+      .catch(() => setAuthed(false))
+  }, [])
 
   function putFile(url: string, body: File): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -44,7 +56,7 @@ export default function Home() {
         }),
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in to the admin console first')
+        setAuthed(false)
         return
       }
       if (!res.ok) {
@@ -66,6 +78,21 @@ export default function Home() {
     await navigator.clipboard.writeText(shareUrl)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  if (authed !== true) {
+    return (
+      <main>
+        <div className="card">
+          <h1>File Drop</h1>
+          {authed === false && (
+            <a className="download signin" href="https://admin.wwr.icu/login">
+              Sign in to upload
+            </a>
+          )}
+        </div>
+      </main>
+    )
   }
 
   if (shareUrl) {

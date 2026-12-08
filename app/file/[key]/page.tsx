@@ -40,6 +40,12 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
             <span className="k">Expires at</span>
             <span className="v">{expireLocal}</span>
           </div>
+          {meta.downloads !== null && meta.downloads > 0 && (
+            <div>
+              <span className="k">Downloads left</span>
+              <span className="v">{meta.downloads}</span>
+            </div>
+          )}
         </div>
         {expired || exhausted ? (
           <p className="notice">{expired ? 'This link has expired' : 'Download limit reached'}</p>
