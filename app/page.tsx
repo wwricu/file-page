@@ -8,7 +8,7 @@ export default function Home() {
   const [authed, setAuthed] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [expireDays, setExpireDays] = useState(7)
+  const [expireSeconds, setExpireSeconds] = useState(604800)
   const [maxDownloads, setMaxDownloads] = useState('')
   const [password, setPassword] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
@@ -52,7 +52,7 @@ export default function Home() {
         body: JSON.stringify({
           filename: file.name,
           size: file.size,
-          expire_days: expireDays,
+          expire_seconds: expireSeconds,
           max_downloads: maxDownloads ? Number(maxDownloads) : undefined,
           password: password || undefined,
         }),
@@ -145,10 +145,12 @@ export default function Home() {
         </div>
         <label className="field">
           Expires in
-          <select value={expireDays} onChange={(e) => setExpireDays(Number(e.target.value))}>
-            <option value={1}>1 day</option>
-            <option value={7}>7 days</option>
-            <option value={30}>30 days</option>
+          <select value={expireSeconds} onChange={(e) => setExpireSeconds(Number(e.target.value))}>
+            <option value={3600}>1 hour</option>
+            <option value={43200}>12 hours</option>
+            <option value={86400}>1 day</option>
+            <option value={604800}>7 days</option>
+            <option value={2592000}>30 days</option>
           </select>
         </label>
         <label className="field">
