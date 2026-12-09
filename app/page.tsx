@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { formatSize } from '@/lib/format'
+import { formatSize } from '@/format'
 
 export default function Home() {
   const [authed, setAuthed] = useState<boolean | null>(null)

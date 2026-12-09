@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { formatSize } from '@/lib/format'
+import { formatSize } from '@/format'
 import DownloadButton from './DownloadButton'
 
 export const dynamic = 'force-dynamic'

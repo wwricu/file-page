@@ -2,40 +2,27 @@
 
 import { useState } from 'react'
 
-interface Props {
-  action: string
-  withPassword: boolean
-}
-
-export default function DownloadButton({ action, withPassword }: Props) {
+export default function DownloadButton({ action, withPassword }: { action: string; withPassword: boolean }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   async function download() {
-    if (busy) return
     setBusy(true)
     setError('')
     try {
       const res = await fetch(action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(password ? { password } : {}),
+        body: JSON.stringify({ password }),
       })
-      if (res.status === 401) {
-        setError('Wrong password')
-        return
-      }
-      if (res.status === 404) {
-        setError('This link is no longer available')
-        return
-      }
       if (!res.ok) {
-        setError(`Request failed (${res.status})`)
+        setError(res.status === 401 ? 'Wrong password'
+          : res.status === 404 ? 'This link is no longer available'
+          : `Request failed (${res.status})`)
         return
       }
-      const url = await res.json()
-      location.href = url
+      location.href = await res.json()
     } catch {
       setError('Network error, please retry')
     } finally {
