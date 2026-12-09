@@ -12,15 +12,6 @@ const nextConfig: NextConfig = {
       },
     ]
   },
-  async redirects() {
-    return [
-      {
-        source: '/file/:key',
-        destination: '/f/:key',
-        permanent: true,
-      },
-    ]
-  },
 }
 
 export default nextConfig
