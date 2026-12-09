@@ -10,6 +10,7 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null)
   const [expireDays, setExpireDays] = useState(7)
   const [maxDownloads, setMaxDownloads] = useState('')
+  const [password, setPassword] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
   const [shareUrl, setShareUrl] = useState('')
   const [copied, setCopied] = useState(false)
@@ -53,6 +54,7 @@ export default function Home() {
           size: file.size,
           expire_days: expireDays,
           max_downloads: maxDownloads ? Number(maxDownloads) : undefined,
+          password: password || undefined,
         }),
       })
       if (res.status === 401 || res.status === 403) {
@@ -157,6 +159,15 @@ export default function Home() {
             placeholder="Unlimited"
             value={maxDownloads}
             onChange={(e) => setMaxDownloads(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Password
+          <input
+            type="password"
+            placeholder="None"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
         </label>
         <button className="primary" onClick={upload} disabled={!file || progress !== null}>

@@ -1,11 +1,13 @@
 import { notFound } from 'next/navigation'
 import { formatSize } from '@/lib/format'
+import DownloadButton from './DownloadButton'
 
 export const dynamic = 'force-dynamic'
 
 interface FileInfo {
   filename: string
   size: number
+  has_password: boolean
   expire_time: string
   downloads: number | null
 }
@@ -50,11 +52,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
         {expired || exhausted ? (
           <p className="notice">{expired ? 'This link has expired' : 'Download limit reached'}</p>
         ) : (
-          <>
-            <a className="download" href={`/api/file/${encodeURIComponent(key)}`}>
-              Download file
-            </a>
-          </>
+          <DownloadButton action={`/api/file/${encodeURIComponent(key)}`} withPassword={meta.has_password} />
         )}
       </div>
     </main>
