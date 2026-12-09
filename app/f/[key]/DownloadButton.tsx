@@ -1,8 +1,10 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 export default function DownloadButton({ action, withPassword }: { action: string; withPassword: boolean }) {
+  const router = useRouter()
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -23,6 +25,7 @@ export default function DownloadButton({ action, withPassword }: { action: strin
         return
       }
       location.href = await res.json()
+      router.refresh()
     } catch {
       setError('Network error, please retry')
     } finally {
