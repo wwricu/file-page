@@ -34,7 +34,7 @@ export default function DownloadButton({ action, withPassword }: Props) {
         setError(`Request failed (${res.status})`)
         return
       }
-      const { url } = await res.json()
+      const url = await res.json()
       location.href = url
     } catch {
       setError('Network error, please retry')
