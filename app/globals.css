@@ -184,8 +184,7 @@ button.primary:disabled {
   text-align: right;
 }
 
-a.download,
-a.signin {
+a.download {
   display: block;
   width: 100%;
   padding: 10px;
@@ -198,8 +197,7 @@ a.signin {
   text-decoration: none;
 }
 
-a.download:hover,
-a.signin:hover {
+a.download:hover {
   background: var(--accent-hover);
 }
 
