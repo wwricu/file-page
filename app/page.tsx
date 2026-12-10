@@ -15,6 +15,7 @@ export default function Home() {
   const [shareUrl, setShareUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const passwordInvalid = password !== '' && !/^[\x21-\x7e]{1,64}$/.test(password)
 
   useEffect(() => {
     fetch('/api/file/upload', {
@@ -167,11 +168,12 @@ export default function Home() {
           Password
           <input
             type="password"
-            placeholder="None"
+            placeholder="Leave empty for no password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        {passwordInvalid && <p className="error">Password must be 1-64 ASCII letters, digits or symbols</p>}
         <button className="primary" onClick={upload} disabled={!file || progress !== null}>
           {progress === null ? 'Upload' : `Uploading ${progress}%`}
         </button>

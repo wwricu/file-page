@@ -8,6 +8,7 @@ export default function DownloadButton({ action, withPassword }: { action: strin
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const passwordTooLong = password.length > 64
 
   async function download() {
     setBusy(true)
@@ -49,6 +50,7 @@ export default function DownloadButton({ action, withPassword }: { action: strin
           />
         </label>
       )}
+      {withPassword && passwordTooLong && <p className="error">Password is too long (max 64 characters)</p>}
       <button className="primary" onClick={download} disabled={busy || (withPassword && !password)}>
         {busy ? 'Fetching link...' : 'Download file'}
       </button>
