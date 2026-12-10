@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
 import { formatSize } from '@/format'
 import DownloadButton from './DownloadButton'
 
@@ -21,7 +22,9 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   }
   const meta: FileInfo = await res.json()
   const expireTime = new Date(`${meta.expire_time}Z`)
-  const expireLocal = expireTime.toLocaleString('en-US', { hour12: false })
+  const requested = (await headers()).get('x-vercel-ip-timezone')
+  const timeZone = requested && Intl.supportedValuesOf('timeZone').includes(requested) ? requested : 'UTC'
+  const expireLocal = expireTime.toLocaleString('en-US', { hour12: false, timeZone })
   const expired = expireTime <= new Date()
   const exhausted = meta.downloads === 0
 
@@ -40,7 +43,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
           </div>
           <div>
             <span className="k">Expires at</span>
-            <span className="v">{expireLocal}</span>
+            <span className="v">{expireLocal}{timeZone === 'UTC' && ' UTC'}</span>
           </div>
           {meta.downloads !== null && meta.downloads > 0 && (
             <div>
