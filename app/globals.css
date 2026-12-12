@@ -184,23 +184,6 @@ button.primary:disabled {
   text-align: right;
 }
 
-a.download {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  font-size: 15px;
-  font-weight: 500;
-  color: #fff;
-  background: var(--accent);
-  border-radius: 8px;
-  text-align: center;
-  text-decoration: none;
-}
-
-a.download:hover {
-  background: var(--accent-hover);
-}
-
 .notice {
   color: var(--muted);
   font-size: 12px;
