@@ -10,10 +10,6 @@ const nextConfig: NextConfig = {
         source: '/api/share/:path*',
         destination: `${apiUrl}/share/:path*`,
       },
-      {
-        source: '/api/file/:path*',
-        destination: `${apiUrl}/share/:path*`,
-      },
     ]
   },
   async redirects() {
