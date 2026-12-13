@@ -3,14 +3,24 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-export default function DownloadButton({ action, withPassword }: { action: string; withPassword: boolean }) {
+export default function ShareAction({
+  action,
+  isText,
+  withPassword,
+}: {
+  action: string
+  isText: boolean
+  withPassword: boolean
+}) {
   const router = useRouter()
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [text, setText] = useState('')
+  const [copied, setCopied] = useState(false)
   const passwordTooLong = password.length > 64
 
-  async function download() {
+  async function read() {
     setBusy(true)
     setError('')
     try {
@@ -25,13 +35,24 @@ export default function DownloadButton({ action, withPassword }: { action: strin
           : `Request failed (${res.status})`)
         return
       }
-      location.href = await res.json()
-      router.refresh()
+      const payload = await res.json()
+      if (isText) {
+        setText(payload)
+      } else {
+        location.href = payload
+        router.refresh()
+      }
     } catch {
       setError('Network error, please retry')
     } finally {
       setBusy(false)
     }
+  }
+
+  async function copyText() {
+    await navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -45,14 +66,20 @@ export default function DownloadButton({ action, withPassword }: { action: strin
             autoFocus
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') download().then()
+              if (e.key === 'Enter') read().then()
             }}
           />
         </label>
       )}
       {withPassword && passwordTooLong && <p className="error">Password is too long (max 64 characters)</p>}
-      <button className="primary" onClick={download} disabled={busy || (withPassword && !password)}>
-        {busy ? 'Fetching link...' : 'Download file'}
+      {text && (
+        <>
+          <pre className="text-body">{text}</pre>
+          <button className="ghost" onClick={copyText}>{copied ? 'Copied' : 'Copy text'}</button>
+        </>
+      )}
+      <button className="primary" onClick={read} disabled={busy || (withPassword && !password)}>
+        {busy ? 'Loading...' : isText ? 'Show text' : 'Download file'}
       </button>
       {error && <p className="error">{error}</p>}
     </>

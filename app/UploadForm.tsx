@@ -4,11 +4,16 @@ import { useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { formatSize } from '@/format'
 
+const FILE_EXPIRE_SECONDS = 604800
+const TEXT_EXPIRE_SECONDS = 86400
+
 export default function UploadForm() {
   const [error, setError] = useState('')
+  const [kind, setKind] = useState<'file' | 'text'>('file')
   const [file, setFile] = useState<File | null>(null)
-  const [expireSeconds, setExpireSeconds] = useState(604800)
-  const [maxDownloads, setMaxDownloads] = useState('')
+  const [text, setText] = useState('')
+  const [expireSeconds, setExpireSeconds] = useState(FILE_EXPIRE_SECONDS)
+  const [maxReads, setMaxReads] = useState('')
   const [password, setPassword] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
   const [shareUrl, setShareUrl] = useState('')
@@ -30,34 +35,55 @@ export default function UploadForm() {
     })
   }
 
-  async function upload() {
-    if (!file || progress !== null) return
+  async function postJSON(url: string, body: unknown) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (res.status === 401 || res.status === 403) {
+      location.reload()
+      return null
+    }
+    if (!res.ok) {
+      const detail = await res.json().then((d) => d.detail, () => null)
+      const message = typeof detail === 'string' ? detail : detail?.[0]?.msg
+      throw new Error(message ?? `Request failed (${res.status})`)
+    }
+    return res.json()
+  }
+
+  function changeKind(next: 'file' | 'text') {
+    setKind(next)
+    setExpireSeconds(next === 'file' ? FILE_EXPIRE_SECONDS : TEXT_EXPIRE_SECONDS)
+  }
+
+  async function submit() {
+    if (progress !== null) return
     setError('')
+    const options = {
+      expire_seconds: expireSeconds,
+      max_reads: maxReads ? Number(maxReads) : undefined,
+      password: password || undefined,
+    }
+    if (kind === 'text') {
+      if (!text) return
+      try {
+        const data = await postJSON('/api/share/text', { content: text, ...options })
+        if (data) setShareUrl(`${location.origin}/s/${data.key}`)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Request failed')
+      }
+      return
+    }
+    if (!file) return
     setProgress(0)
     try {
-      const res = await fetch('/api/file/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: file.name,
-          size: file.size,
-          expire_seconds: expireSeconds,
-          max_downloads: maxDownloads ? Number(maxDownloads) : undefined,
-          password: password || undefined,
-        }),
-      })
-      if (res.status === 401 || res.status === 403) {
-        location.reload()
-        return
+      const data = await postJSON('/api/share/upload', { filename: file.name, size: file.size, ...options })
+      if (data) {
+        await putFile(data.put_url, file)
+        setShareUrl(`${location.origin}/s/${data.key}`)
       }
-      if (!res.ok) {
-        const detail = await res.json().then((d) => d.detail, () => null)
-        const message = typeof detail === 'string' ? detail : detail?.[0]?.msg
-        throw new Error(message ?? `Request failed (${res.status})`)
-      }
-      const { key, put_url } = await res.json()
-      await putFile(put_url, file)
-      setShareUrl(`${location.origin}/f/${key}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
     } finally {
@@ -75,7 +101,7 @@ export default function UploadForm() {
     return (
       <main>
         <div className="card">
-          <h1>Upload complete</h1>
+          <h1>{kind === 'text' ? 'Link created' : 'Upload complete'}</h1>
           <div className="link-row">
             <input type="text" readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
             <button onClick={copyUrl}>{copied ? 'Copied' : 'Copy'}</button>
@@ -92,31 +118,51 @@ export default function UploadForm() {
     <main>
       <div className="card">
         <h1>File Drop</h1>
-        <div
-          className={`dropzone${file ? ' has-file' : ''}`}
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            const dropped = e.dataTransfer.files?.[0]
-            if (dropped) setFile(dropped)
-          }}
-        >
-          {file ? (
-            <>
-              <div className="filename">{file.name}</div>
-              <div>{formatSize(file.size)}</div>
-            </>
-          ) : (
-            'Click to choose or drop a file'
-          )}
-          <input
-            ref={inputRef}
-            type="file"
-            hidden
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </div>
+        <label className="field">
+          Type
+          <select value={kind} onChange={(e) => changeKind(e.target.value as 'file' | 'text')}>
+            <option value="file">File</option>
+            <option value="text">Text</option>
+          </select>
+        </label>
+        {kind === 'file' ? (
+          <div
+            className={`dropzone${file ? ' has-file' : ''}`}
+            onClick={() => inputRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              const dropped = e.dataTransfer.files?.[0]
+              if (dropped) setFile(dropped)
+            }}
+          >
+            {file ? (
+              <>
+                <div className="filename">{file.name}</div>
+                <div>{formatSize(file.size)}</div>
+              </>
+            ) : (
+              'Click to choose or drop a file'
+            )}
+            <input
+              ref={inputRef}
+              type="file"
+              hidden
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
+        ) : (
+          <label className="field">
+            Text
+            <textarea
+              rows={8}
+              maxLength={20000}
+              placeholder="Paste text to share"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+        )}
         <label className="field">
           Expires in
           <select value={expireSeconds} onChange={(e) => setExpireSeconds(Number(e.target.value))}>
@@ -128,13 +174,14 @@ export default function UploadForm() {
           </select>
         </label>
         <label className="field">
-          Max downloads
+          Max reads
           <input
             type="number"
             min={1}
+            max={100}
             placeholder="Unlimited"
-            value={maxDownloads}
-            onChange={(e) => setMaxDownloads(e.target.value)}
+            value={maxReads}
+            onChange={(e) => setMaxReads(e.target.value)}
           />
         </label>
         <label className="field">
@@ -147,8 +194,12 @@ export default function UploadForm() {
           />
         </label>
         {passwordInvalid && <p className="error">Password must be 1-64 ASCII letters, digits or symbols</p>}
-        <button className="primary" onClick={upload} disabled={!file || progress !== null}>
-          {progress === null ? 'Upload' : `Uploading ${progress}%`}
+        <button
+          className="primary"
+          onClick={submit}
+          disabled={progress !== null || (kind === 'file' ? !file : !text)}
+        >
+          {progress !== null ? `Uploading ${progress}%` : kind === 'file' ? 'Upload' : 'Create link'}
         </button>
         {progress !== null && (
           <div className="progress-track">

@@ -7,8 +7,21 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: '/api/share/:path*',
+        destination: `${apiUrl}/share/:path*`,
+      },
+      {
         source: '/api/file/:path*',
-        destination: `${apiUrl}/file/:path*`,
+        destination: `${apiUrl}/share/:path*`,
+      },
+    ]
+  },
+  async redirects() {
+    return [
+      {
+        source: '/f/:key',
+        destination: '/s/:key',
+        permanent: true,
       },
     ]
   },
