@@ -66,26 +66,18 @@ export default function UploadForm() {
       max_reads: maxReads ? Number(maxReads) : undefined,
       password: password || undefined,
     }
-    if (kind === 'text') {
-      if (!text) return
-      try {
-        const data = await postJSON('/api/share/text', { content: text, ...options })
-        if (data) setShareUrl(`${location.origin}/s/${data.key}`)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Request failed')
-      }
-      return
-    }
-    if (!file) return
-    setProgress(0)
+    const isFile = kind === 'file'
+    if (isFile) setProgress(0)
     try {
-      const data = await postJSON('/api/share/upload', { filename: file.name, size: file.size, ...options })
+      const data = await postJSON('/api/share', isFile
+        ? { filename: file!.name, size: file!.size, ...options }
+        : { content: text, ...options })
       if (data) {
-        await putFile(data.put_url, file)
+        if (data.put_url) await putFile(data.put_url, file!)
         setShareUrl(`${location.origin}/s/${data.key}`)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed')
+      setError(e instanceof Error ? e.message : 'Request failed')
     } finally {
       setProgress(null)
     }
