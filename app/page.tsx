@@ -7,7 +7,7 @@ export default async function Home() {
   const cookie = (await headers()).get('cookie') ?? ''
   let authed = false
   try {
-    const res = await fetch(`${process.env.API_URL ?? 'http://localhost:8000'}/share`, {
+    const res = await fetch(`${process.env.API_URL ?? 'http://localhost:8000'}/share/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', cookie },
       body: '{}',

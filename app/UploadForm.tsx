@@ -69,7 +69,7 @@ export default function UploadForm() {
     const isFile = kind === 'file'
     if (isFile) setProgress(0)
     try {
-      const data = await postJSON('/api/share', isFile
+      const data = await postJSON('/api/share/create', isFile
         ? { filename: file!.name, size: file!.size, ...options }
         : { content: text, ...options })
       if (data) {
