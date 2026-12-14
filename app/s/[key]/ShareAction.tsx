@@ -25,7 +25,6 @@ export default function ShareAction({
   const [text, setText] = useState('')
   const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const passwordTooLong = password.length > 64
 
   function linkKey(): string {
     return location.hash.slice(1)
@@ -52,7 +51,7 @@ export default function ShareAction({
   }
 
   async function open() {
-    if (busy) return
+    if (busy || (withPassword && !password)) return
     setBusy('open')
     setError('')
     try {
@@ -138,6 +137,7 @@ export default function ShareAction({
           <input
             type="password"
             value={password}
+            maxLength={64}
             autoFocus
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => {
@@ -146,7 +146,6 @@ export default function ShareAction({
           />
         </label>
       )}
-      {withPassword && passwordTooLong && <p className="error">Password is too long (max 64 characters)</p>}
       {burned ? (
         <p className="notice">The text has been burned</p>
       ) : !opened && (

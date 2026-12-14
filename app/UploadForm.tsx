@@ -16,6 +16,7 @@ export default function UploadForm() {
   const [burn, setBurn] = useState(true)
   const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
   const [shareUrl, setShareUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -54,13 +55,15 @@ export default function UploadForm() {
   }
 
   async function submit() {
-    if (progress !== null) return
+    if (busy) return
     if (!file && !text) return
+    if (passwordInvalid) return
     setError('')
     if (e2ee && file && file.size > E2EE_FILE_LIMIT) {
       setError('E2EE files are limited to 100 MB')
       return
     }
+    setBusy(true)
     if (file) setProgress(0)
     try {
       let content: string | undefined = text || undefined
@@ -85,6 +88,7 @@ export default function UploadForm() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed')
     } finally {
+      setBusy(false)
       setProgress(null)
     }
   }
@@ -173,6 +177,7 @@ export default function UploadForm() {
           Access password
           <input
             type="password"
+            maxLength={64}
             placeholder="Leave empty for no password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -187,9 +192,9 @@ export default function UploadForm() {
         <button
           className="primary"
           onClick={submit}
-          disabled={progress !== null || (!file && !text)}
+          disabled={busy || passwordInvalid || (!file && !text)}
         >
-          {progress !== null ? `Uploading ${progress}%` : file ? 'Upload' : 'Create link'}
+          {progress !== null ? `Uploading ${progress}%` : busy ? 'Creating...' : file ? 'Upload' : 'Create link'}
         </button>
         {progress !== null && (
           <div className="progress-track">
