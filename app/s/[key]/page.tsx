@@ -11,8 +11,7 @@ interface ShareInfo {
   has_text: boolean
   has_password: boolean
   expire_time: string
-  file_reads: number | null
-  text_reads: number | null
+  reads: number | null
 }
 
 export default async function SharePage({ params }: { params: Promise<{ key: string }> }) {
@@ -28,10 +27,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   const timeZone = requested && Intl.supportedValuesOf('timeZone').includes(requested) ? requested : 'UTC'
   const expireLocal = expireTime.toLocaleString('en-US', { hour12: false, timeZone })
   const expired = expireTime <= new Date()
-  const canReadText = meta.has_text && (meta.text_reads === null || meta.text_reads > 0)
-  const canReadFile = meta.filename !== null && (meta.file_reads === null || meta.file_reads > 0)
-  const burnedText = !meta.has_text && meta.text_reads === 0
-  const nothingLeft = !canReadText && !canReadFile
+  const exhausted = meta.reads !== null && meta.reads <= 0
 
   return (
     <main>
@@ -54,34 +50,22 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
             <span className="k">Expires at</span>
             <span className="v">{expireLocal}{timeZone === 'UTC' && ' UTC'}</span>
           </div>
-          {canReadFile && meta.file_reads !== null && (
+          {meta.reads !== null && (
             <div>
-              <span className="k">File reads left</span>
-              <span className="v">{meta.file_reads}</span>
-            </div>
-          )}
-          {canReadText && meta.text_reads !== null && (
-            <div>
-              <span className="k">Text reads left</span>
-              <span className="v">{meta.text_reads}</span>
+              <span className="k">Reads left</span>
+              <span className="v">{meta.reads}</span>
             </div>
           )}
         </div>
         {expired ? (
           <p className="notice">This link has expired</p>
-        ) : nothingLeft && !burnedText ? (
-          <p className="notice">Read limit reached</p>
         ) : (
-          <>
-            {burnedText && <p className="notice">The text has been burned</p>}
-            <ShareAction
-              action={`/api/share/${encodeURIComponent(key)}`}
-              canReadText={canReadText}
-              canReadFile={canReadFile}
-              withPassword={meta.has_password}
-              filename={meta.filename}
-            />
-          </>
+          <ShareAction
+            action={`/api/share/${encodeURIComponent(key)}`}
+            withPassword={meta.has_password}
+            filename={meta.filename}
+            exhausted={exhausted}
+          />
         )}
       </div>
     </main>

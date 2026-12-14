@@ -4,24 +4,29 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { decryptBytes, decryptText, isEncrypted, isEncryptedText } from '@/crypto'
 
+interface ShareRead {
+  content: string | null
+  url: string | null
+}
+
 export default function ShareAction({
   action,
-  canReadText,
-  canReadFile,
   withPassword,
   filename,
+  exhausted,
 }: {
   action: string
-  canReadText: boolean
-  canReadFile: boolean
   withPassword: boolean
   filename: string | null
+  exhausted: boolean
 }) {
   const router = useRouter()
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState<'text' | 'file' | null>(null)
+  const [busy, setBusy] = useState<'open' | 'file' | null>(null)
   const [error, setError] = useState('')
+  const [opened, setOpened] = useState(false)
   const [text, setText] = useState('')
+  const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const passwordTooLong = password.length > 64
 
@@ -29,12 +34,12 @@ export default function ShareAction({
     return location.hash.slice(1)
   }
 
-  async function request(read: 'text' | 'file'): Promise<string | null> {
+  async function request(): Promise<ShareRead | null> {
     try {
       const res = await fetch(action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, read }),
+        body: JSON.stringify({ password }),
       })
       if (!res.ok) {
         setError(res.status === 401 ? 'Wrong password'
@@ -49,28 +54,32 @@ export default function ShareAction({
     }
   }
 
-  async function readText() {
+  async function open() {
     if (busy) return
-    setBusy('text')
+    setBusy('open')
     setError('')
     try {
-      const payload = await request('text')
+      const payload = await request()
       if (payload === null) return
       const key = linkKey()
-      if (isEncryptedText(payload)) {
-        if (!key) {
-          setError('The link is incomplete — the key after # is missing')
-          return
+      if (payload.content !== null) {
+        if (isEncryptedText(payload.content)) {
+          if (!key) {
+            setError('The link is incomplete — the key after # is missing')
+            return
+          }
+          try {
+            setText(await decryptText(key, payload.content))
+          } catch {
+            setError('Failed to decrypt the text')
+            return
+          }
+        } else {
+          setText(payload.content)
         }
-        try {
-          setText(await decryptText(key, payload))
-        } catch {
-          setError('Failed to decrypt the text')
-          return
-        }
-      } else {
-        setText(payload)
       }
+      setUrl(payload.url)
+      setOpened(true)
       router.refresh()
     } finally {
       setBusy(null)
@@ -78,16 +87,13 @@ export default function ShareAction({
   }
 
   async function downloadFile() {
-    if (busy) return
+    if (busy || url === null) return
     setBusy('file')
     setError('')
     try {
-      const url = await request('file')
-      if (url === null) return
       const key = linkKey()
       if (!key) {
         location.href = url
-        router.refresh()
         return
       }
       const raw = new Uint8Array(await (await fetch(url)).arrayBuffer())
@@ -106,7 +112,6 @@ export default function ShareAction({
       anchor.download = filename ?? 'download'
       anchor.click()
       URL.revokeObjectURL(href)
-      router.refresh()
     } catch {
       setError('Network error, please retry')
     } finally {
@@ -122,7 +127,7 @@ export default function ShareAction({
 
   return (
     <>
-      {withPassword && (
+      {withPassword && !opened && (
         <label className="field">
           Password
           <input
@@ -131,24 +136,24 @@ export default function ShareAction({
             autoFocus
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key !== 'Enter') return
-              if (canReadText) readText().then()
-              else if (canReadFile) downloadFile().then()
+              if (e.key === 'Enter') open().then()
             }}
           />
         </label>
       )}
       {withPassword && passwordTooLong && <p className="error">Password is too long (max 64 characters)</p>}
-      {canReadText && (
-        <button className="primary" onClick={readText} disabled={busy !== null || (withPassword && !password)}>
-          {busy === 'text' ? 'Loading...' : 'Show text'}
+      {!opened && (exhausted ? (
+        <p className="notice">Read limit reached</p>
+      ) : (
+        <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
+          {busy === 'open' ? 'Loading...' : 'Open'}
         </button>
-      )}
-      {canReadFile && (
+      ))}
+      {url !== null && (
         <button
-          className={canReadText ? 'ghost download' : 'primary'}
+          className={text ? 'ghost download' : 'primary'}
           onClick={downloadFile}
-          disabled={busy !== null || (withPassword && !password)}
+          disabled={busy !== null}
         >
           {busy === 'file' ? 'Loading...' : 'Download file'}
         </button>
