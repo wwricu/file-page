@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { decryptBytes, decryptText, isEncrypted, isEncryptedText } from '@/crypto'
 
@@ -13,18 +12,16 @@ export default function ShareAction({
   action,
   withPassword,
   filename,
-  exhausted,
 }: {
   action: string
   withPassword: boolean
   filename: string | null
-  exhausted: boolean
 }) {
-  const router = useRouter()
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState<'open' | 'file' | null>(null)
   const [error, setError] = useState('')
   const [opened, setOpened] = useState(false)
+  const [burned, setBurned] = useState(false)
   const [text, setText] = useState('')
   const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -61,6 +58,10 @@ export default function ShareAction({
     try {
       const payload = await request()
       if (payload === null) return
+      if (payload.content === null && payload.url === null) {
+        setBurned(true)
+        return
+      }
       const key = linkKey()
       if (payload.content !== null) {
         if (isEncryptedText(payload.content)) {
@@ -80,7 +81,6 @@ export default function ShareAction({
       }
       setUrl(payload.url)
       setOpened(true)
-      router.refresh()
     } finally {
       setBusy(null)
     }
@@ -96,7 +96,12 @@ export default function ShareAction({
         location.href = url
         return
       }
-      const raw = new Uint8Array(await (await fetch(url)).arrayBuffer())
+      const res = await fetch(url)
+      if (!res.ok) {
+        setError('The download link has expired, reload the page')
+        return
+      }
+      const raw = new Uint8Array(await res.arrayBuffer())
       let data = raw
       if (isEncrypted(raw)) {
         try {
@@ -127,7 +132,7 @@ export default function ShareAction({
 
   return (
     <>
-      {withPassword && !opened && (
+      {withPassword && !opened && !burned && (
         <label className="field">
           Password
           <input
@@ -142,13 +147,13 @@ export default function ShareAction({
         </label>
       )}
       {withPassword && passwordTooLong && <p className="error">Password is too long (max 64 characters)</p>}
-      {!opened && (exhausted ? (
-        <p className="notice">Read limit reached</p>
-      ) : (
+      {burned ? (
+        <p className="notice">The text has been burned</p>
+      ) : !opened && (
         <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
           {busy === 'open' ? 'Loading...' : 'Open'}
         </button>
-      ))}
+      )}
       {url !== null && (
         <button
           className={text ? 'ghost download' : 'primary'}

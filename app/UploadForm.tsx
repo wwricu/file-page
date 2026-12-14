@@ -12,7 +12,6 @@ export default function UploadForm() {
   const [file, setFile] = useState<File | null>(null)
   const [text, setText] = useState('')
   const [expireSeconds, setExpireSeconds] = useState(604800)
-  const [reads, setReads] = useState('')
   const [password, setPassword] = useState('')
   const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
@@ -75,7 +74,6 @@ export default function UploadForm() {
         ...(file ? { filename: file.name, size: payload!.size } : {}),
         ...(content ? { content } : {}),
         expire_seconds: expireSeconds,
-        reads: reads ? Number(reads) : undefined,
         password: password || undefined,
       })
       if (data) {
@@ -153,6 +151,7 @@ export default function UploadForm() {
             onChange={(e) => setText(e.target.value)}
           />
         </label>
+        {text !== '' && <p className="notice">The text is destroyed once it is opened</p>}
         <label className="field">
           Expires in
           <select value={expireSeconds} onChange={(e) => setExpireSeconds(Number(e.target.value))}>
@@ -162,17 +161,6 @@ export default function UploadForm() {
             <option value={604800}>7 days</option>
             <option value={2592000}>30 days</option>
           </select>
-        </label>
-        <label className="field">
-          Reads
-          <input
-            type="number"
-            min={1}
-            max={100}
-            placeholder="Unlimited"
-            value={reads}
-            onChange={(e) => setReads(e.target.value)}
-          />
         </label>
         <label className="field">
           Access password

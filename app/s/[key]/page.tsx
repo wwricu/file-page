@@ -11,7 +11,6 @@ interface ShareInfo {
   has_text: boolean
   has_password: boolean
   expire_time: string
-  reads: number | null
 }
 
 export default async function SharePage({ params }: { params: Promise<{ key: string }> }) {
@@ -27,7 +26,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   const timeZone = requested && Intl.supportedValuesOf('timeZone').includes(requested) ? requested : 'UTC'
   const expireLocal = expireTime.toLocaleString('en-US', { hour12: false, timeZone })
   const expired = expireTime <= new Date()
-  const exhausted = meta.reads !== null && meta.reads <= 0
+  const burned = meta.filename === null && !meta.has_text
 
   return (
     <main>
@@ -50,21 +49,16 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
             <span className="k">Expires at</span>
             <span className="v">{expireLocal}{timeZone === 'UTC' && ' UTC'}</span>
           </div>
-          {meta.reads !== null && (
-            <div>
-              <span className="k">Reads left</span>
-              <span className="v">{meta.reads}</span>
-            </div>
-          )}
         </div>
         {expired ? (
           <p className="notice">This link has expired</p>
+        ) : burned ? (
+          <p className="notice">The text has been burned</p>
         ) : (
           <ShareAction
             action={`/api/share/${encodeURIComponent(key)}`}
             withPassword={meta.has_password}
             filename={meta.filename}
-            exhausted={exhausted}
           />
         )}
       </div>
