@@ -3,25 +3,26 @@
 import { useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { formatSize } from '@/format'
+import { encryptBytes, encryptText, randomKey } from '@/crypto'
 
-const FILE_EXPIRE_SECONDS = 604800
-const TEXT_EXPIRE_SECONDS = 86400
+const E2EE_FILE_LIMIT = 100 * 1024 * 1024
 
 export default function UploadForm() {
   const [error, setError] = useState('')
-  const [kind, setKind] = useState<'file' | 'text'>('file')
   const [file, setFile] = useState<File | null>(null)
   const [text, setText] = useState('')
-  const [expireSeconds, setExpireSeconds] = useState(FILE_EXPIRE_SECONDS)
-  const [maxReads, setMaxReads] = useState('')
+  const [expireSeconds, setExpireSeconds] = useState(604800)
+  const [fileReads, setFileReads] = useState('')
+  const [burnText, setBurnText] = useState(false)
   const [password, setPassword] = useState('')
+  const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [shareUrl, setShareUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const passwordInvalid = password !== '' && !/^[\x21-\x7e]{1,64}$/.test(password)
 
-  function putFile(url: string, body: File): Promise<void> {
+  function putFile(url: string, body: Blob): Promise<void> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('PUT', url)
@@ -53,28 +54,35 @@ export default function UploadForm() {
     return res.json()
   }
 
-  function changeKind(next: 'file' | 'text') {
-    setKind(next)
-    setExpireSeconds(next === 'file' ? FILE_EXPIRE_SECONDS : TEXT_EXPIRE_SECONDS)
-  }
-
   async function submit() {
     if (progress !== null) return
+    if (!file && !text) return
     setError('')
-    const options = {
-      expire_seconds: expireSeconds,
-      max_reads: maxReads ? Number(maxReads) : undefined,
-      password: password || undefined,
+    if (e2ee && file && file.size > E2EE_FILE_LIMIT) {
+      setError('E2EE files are limited to 100 MB')
+      return
     }
-    const isFile = kind === 'file'
-    if (isFile) setProgress(0)
+    if (file) setProgress(0)
     try {
-      const data = await postJSON('/api/share/create', isFile
-        ? { filename: file!.name, size: file!.size, ...options }
-        : { content: text, ...options })
+      let content: string | undefined = text || undefined
+      let payload: Blob | null = file
+      let key = ''
+      if (e2ee) {
+        key = randomKey()
+        if (text) content = await encryptText(key, text)
+        if (file) payload = new Blob([await encryptBytes(key, new Uint8Array(await file.arrayBuffer()))])
+      }
+      const data = await postJSON('/api/share/create', {
+        ...(file ? { filename: file.name, size: payload!.size } : {}),
+        ...(content ? { content } : {}),
+        expire_seconds: expireSeconds,
+        file_reads: file && fileReads ? Number(fileReads) : undefined,
+        text_reads: text && burnText ? 1 : undefined,
+        password: password || undefined,
+      })
       if (data) {
-        if (data.put_url) await putFile(data.put_url, file!)
-        setShareUrl(`${location.origin}/s/${data.key}`)
+        if (data.put_url) await putFile(data.put_url, payload!)
+        setShareUrl(`${location.origin}/s/${data.key}${key ? `#${key}` : ''}`)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed')
@@ -93,7 +101,7 @@ export default function UploadForm() {
     return (
       <main>
         <div className="card">
-          <h1>{kind === 'text' ? 'Link created' : 'Upload complete'}</h1>
+          <h1>{file ? 'Upload complete' : 'Link created'}</h1>
           <div className="link-row">
             <input type="text" readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
             <button onClick={copyUrl}>{copied ? 'Copied' : 'Copy'}</button>
@@ -101,6 +109,8 @@ export default function UploadForm() {
           <div className="qr">
             <QRCodeSVG value={shareUrl} size={160} />
           </div>
+          {e2ee && <p className="notice">The link carries the decryption key — share the whole link or it cannot be read.</p>}
+          {password && <p className="notice">The access password is not part of the link.</p>}
         </div>
       </main>
     )
@@ -110,49 +120,45 @@ export default function UploadForm() {
     <main>
       <div className="card">
         <h1>File Drop</h1>
+        <div
+          className={`dropzone${file ? ' has-file' : ''}`}
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            const dropped = e.dataTransfer.files?.[0]
+            if (dropped) setFile(dropped)
+          }}
+        >
+          {file ? (
+            <>
+              <div className="filename">{file.name}</div>
+              <div>{formatSize(file.size)}</div>
+            </>
+          ) : (
+            'Attach a file (optional)'
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            hidden
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+        </div>
         <label className="field">
-          Type
-          <select value={kind} onChange={(e) => changeKind(e.target.value as 'file' | 'text')}>
-            <option value="file">File</option>
-            <option value="text">Text</option>
-          </select>
+          Text
+          <textarea
+            rows={6}
+            maxLength={20000}
+            placeholder="Text to share (optional)"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
         </label>
-        {kind === 'file' ? (
-          <div
-            className={`dropzone${file ? ' has-file' : ''}`}
-            onClick={() => inputRef.current?.click()}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault()
-              const dropped = e.dataTransfer.files?.[0]
-              if (dropped) setFile(dropped)
-            }}
-          >
-            {file ? (
-              <>
-                <div className="filename">{file.name}</div>
-                <div>{formatSize(file.size)}</div>
-              </>
-            ) : (
-              'Click to choose or drop a file'
-            )}
-            <input
-              ref={inputRef}
-              type="file"
-              hidden
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </div>
-        ) : (
-          <label className="field">
-            Text
-            <textarea
-              rows={8}
-              maxLength={20000}
-              placeholder="Paste text to share"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
+        {text !== '' && (
+          <label className="check">
+            <input type="checkbox" checked={burnText} onChange={(e) => setBurnText(e.target.checked)} />
+            Burn the text after one read
           </label>
         )}
         <label className="field">
@@ -165,19 +171,21 @@ export default function UploadForm() {
             <option value={2592000}>30 days</option>
           </select>
         </label>
+        {file !== null && (
+          <label className="field">
+            File reads
+            <input
+              type="number"
+              min={1}
+              max={100}
+              placeholder="Unlimited"
+              value={fileReads}
+              onChange={(e) => setFileReads(e.target.value)}
+            />
+          </label>
+        )}
         <label className="field">
-          Max reads
-          <input
-            type="number"
-            min={1}
-            max={100}
-            placeholder="Unlimited"
-            value={maxReads}
-            onChange={(e) => setMaxReads(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Password
+          Access password
           <input
             type="password"
             placeholder="Leave empty for no password"
@@ -185,13 +193,18 @@ export default function UploadForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        <label className="check">
+          <input type="checkbox" checked={e2ee} onChange={(e) => setE2ee(e.target.checked)} />
+          Encrypt in the browser (E2EE)
+        </label>
+        {e2ee && <p className="notice">The server only stores ciphertext; the key goes into the link after #.</p>}
         {passwordInvalid && <p className="error">Password must be 1-64 ASCII letters, digits or symbols</p>}
         <button
           className="primary"
           onClick={submit}
-          disabled={progress !== null || (kind === 'file' ? !file : !text)}
+          disabled={progress !== null || (!file && !text)}
         >
-          {progress !== null ? `Uploading ${progress}%` : kind === 'file' ? 'Upload' : 'Create link'}
+          {progress !== null ? `Uploading ${progress}%` : file ? 'Upload' : 'Create link'}
         </button>
         {progress !== null && (
           <div className="progress-track">

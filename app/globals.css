@@ -50,6 +50,21 @@ label.field {
   margin-bottom: 12px;
 }
 
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+label.check input {
+  width: auto;
+  margin: 0;
+}
+
 input[type='text'],
 input[type='number'],
 input[type='password'],

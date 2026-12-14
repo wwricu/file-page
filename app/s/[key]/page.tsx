@@ -6,12 +6,13 @@ import ShareAction from './ShareAction'
 export const dynamic = 'force-dynamic'
 
 interface ShareInfo {
-  is_text: boolean
   filename: string | null
   size: number | null
+  has_text: boolean
   has_password: boolean
   expire_time: string
-  remaining: number | null
+  file_reads: number | null
+  text_reads: number | null
 }
 
 export default async function SharePage({ params }: { params: Promise<{ key: string }> }) {
@@ -27,44 +28,60 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   const timeZone = requested && Intl.supportedValuesOf('timeZone').includes(requested) ? requested : 'UTC'
   const expireLocal = expireTime.toLocaleString('en-US', { hour12: false, timeZone })
   const expired = expireTime <= new Date()
-  const exhausted = meta.remaining === 0
+  const canReadText = meta.has_text && (meta.text_reads === null || meta.text_reads > 0)
+  const canReadFile = meta.filename !== null && (meta.file_reads === null || meta.file_reads > 0)
+  const burnedText = !meta.has_text && meta.text_reads === 0
+  const nothingLeft = !canReadText && !canReadFile
 
   return (
     <main>
       <div className="card">
-        <h1>{meta.is_text ? 'Text share' : 'File share'}</h1>
+        <h1>{meta.filename !== null ? 'File share' : 'Text share'}</h1>
         <div className="meta-list">
-          {!meta.is_text && (
-            <>
-              <div>
-                <span className="k">Filename</span>
-                <span className="v">{meta.filename}</span>
-              </div>
-              <div>
-                <span className="k">Size</span>
-                <span className="v">{formatSize(meta.size ?? 0)}</span>
-              </div>
-            </>
+          {meta.filename !== null && (
+            <div>
+              <span className="k">Filename</span>
+              <span className="v">{meta.filename}</span>
+            </div>
+          )}
+          {meta.filename !== null && meta.size !== null && (
+            <div>
+              <span className="k">Size</span>
+              <span className="v">{formatSize(meta.size)}</span>
+            </div>
           )}
           <div>
             <span className="k">Expires at</span>
             <span className="v">{expireLocal}{timeZone === 'UTC' && ' UTC'}</span>
           </div>
-          {meta.remaining !== null && meta.remaining > 0 && (
+          {canReadFile && meta.file_reads !== null && (
             <div>
-              <span className="k">Reads left</span>
-              <span className="v">{meta.remaining}</span>
+              <span className="k">File reads left</span>
+              <span className="v">{meta.file_reads}</span>
+            </div>
+          )}
+          {canReadText && meta.text_reads !== null && (
+            <div>
+              <span className="k">Text reads left</span>
+              <span className="v">{meta.text_reads}</span>
             </div>
           )}
         </div>
-        {expired || exhausted ? (
-          <p className="notice">{expired ? 'This link has expired' : 'Read limit reached'}</p>
+        {expired ? (
+          <p className="notice">This link has expired</p>
+        ) : nothingLeft && !burnedText ? (
+          <p className="notice">Read limit reached</p>
         ) : (
-          <ShareAction
-            action={`/api/share/${encodeURIComponent(key)}`}
-            isText={meta.is_text}
-            withPassword={meta.has_password}
-          />
+          <>
+            {burnedText && <p className="notice">The text has been burned</p>}
+            <ShareAction
+              action={`/api/share/${encodeURIComponent(key)}`}
+              canReadText={canReadText}
+              canReadFile={canReadFile}
+              withPassword={meta.has_password}
+              filename={meta.filename}
+            />
+          </>
         )}
       </div>
     </main>
