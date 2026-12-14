@@ -13,6 +13,7 @@ export default function UploadForm() {
   const [text, setText] = useState('')
   const [expireSeconds, setExpireSeconds] = useState(604800)
   const [password, setPassword] = useState('')
+  const [burn, setBurn] = useState(true)
   const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [shareUrl, setShareUrl] = useState('')
@@ -73,6 +74,7 @@ export default function UploadForm() {
       const data = await postJSON('/api/share/create', {
         ...(file ? { filename: file.name, size: payload!.size } : {}),
         ...(content ? { content } : {}),
+        ...(text ? { burn } : {}),
         expire_seconds: expireSeconds,
         password: password || undefined,
       })
@@ -151,7 +153,12 @@ export default function UploadForm() {
             onChange={(e) => setText(e.target.value)}
           />
         </label>
-        {text !== '' && <p className="notice">The text is destroyed once it is opened</p>}
+        {text !== '' && (
+          <label className="check">
+            <input type="checkbox" checked={burn} onChange={(e) => setBurn(e.target.checked)} />
+            Burn the text after one read
+          </label>
+        )}
         <label className="field">
           Expires in
           <select value={expireSeconds} onChange={(e) => setExpireSeconds(Number(e.target.value))}>

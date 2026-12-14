@@ -156,7 +156,7 @@ export default function ShareAction({
       )}
       {url !== null && (
         <button
-          className={text ? 'ghost download' : 'primary'}
+          className={text ? 'ghost' : 'primary'}
           onClick={downloadFile}
           disabled={busy !== null}
         >
