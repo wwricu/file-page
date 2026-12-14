@@ -11,6 +11,7 @@ interface ShareInfo {
   size: number | null
   has_text: boolean
   has_password: boolean
+  encrypted: boolean
   expire_time: string
 }
 
@@ -69,6 +70,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
           <ShareAction
             action={`/api/share/${encodeURIComponent(key)}`}
             withPassword={meta.has_password}
+            encrypted={meta.encrypted}
             filename={meta.filename}
           />
         )}

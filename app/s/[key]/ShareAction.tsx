@@ -8,13 +8,24 @@ interface ShareRead {
   url: string | null
 }
 
+function saveBlob(data: Uint8Array<ArrayBuffer>, filename: string | null) {
+  const href = URL.createObjectURL(new Blob([data]))
+  const anchor = document.createElement('a')
+  anchor.href = href
+  anchor.download = filename ?? 'download'
+  anchor.click()
+  URL.revokeObjectURL(href)
+}
+
 export default function ShareAction({
   action,
   withPassword,
+  encrypted,
   filename,
 }: {
   action: string
   withPassword: boolean
+  encrypted: boolean
   filename: string | null
 }) {
   const [password, setPassword] = useState('')
@@ -35,7 +46,7 @@ export default function ShareAction({
       const res = await fetch(action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(withPassword ? { password } : {}),
       })
       if (!res.ok) {
         setError(res.status === 401 ? 'Wrong password'
@@ -52,6 +63,11 @@ export default function ShareAction({
 
   async function open() {
     if (busy || (withPassword && !password)) return
+    const key = linkKey()
+    if (encrypted && !key) {
+      setError('The link is incomplete — the key after # is missing')
+      return
+    }
     setBusy('open')
     setError('')
     try {
@@ -61,7 +77,6 @@ export default function ShareAction({
         setBurned(true)
         return
       }
-      const key = linkKey()
       if (payload.content !== null) {
         if (isEncryptedText(payload.content)) {
           if (!key) {
@@ -90,32 +105,38 @@ export default function ShareAction({
     setBusy('file')
     setError('')
     try {
-      const key = linkKey()
-      if (!key) {
-        location.href = url
-        return
-      }
-      const res = await fetch(url)
-      if (!res.ok) {
+      const probe = await fetch(url, { headers: { Range: 'bytes=0-15' } })
+      if (!probe.ok) {
         setError('The download link has expired, reload the page')
         return
       }
-      const raw = new Uint8Array(await res.arrayBuffer())
-      let data = raw
-      if (isEncrypted(raw)) {
-        try {
-          data = await decryptBytes(key, raw)
-        } catch {
-          setError('Failed to decrypt the file')
+      const prefix = new Uint8Array(await probe.arrayBuffer())
+      if (!isEncrypted(prefix)) {
+        if (probe.status === 200) saveBlob(prefix, filename)
+        else location.href = url
+        return
+      }
+      const key = linkKey()
+      if (!key) {
+        setError('The link is incomplete — the key after # is missing')
+        return
+      }
+      let raw: Uint8Array<ArrayBuffer>
+      if (probe.status === 200) {
+        raw = prefix
+      } else {
+        const res = await fetch(url)
+        if (!res.ok) {
+          setError('The download link has expired, reload the page')
           return
         }
+        raw = new Uint8Array(await res.arrayBuffer())
       }
-      const href = URL.createObjectURL(new Blob([data]))
-      const anchor = document.createElement('a')
-      anchor.href = href
-      anchor.download = filename ?? 'download'
-      anchor.click()
-      URL.revokeObjectURL(href)
+      try {
+        saveBlob(await decryptBytes(key, raw), filename)
+      } catch {
+        setError('Failed to decrypt the file')
+      }
     } catch {
       setError('Network error, please retry')
     } finally {
