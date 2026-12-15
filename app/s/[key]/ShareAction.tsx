@@ -20,12 +20,10 @@ function saveBlob(data: Uint8Array<ArrayBuffer>, filename: string | null) {
 export default function ShareAction({
   action,
   withPassword,
-  encrypted,
   filename,
 }: {
   action: string
   withPassword: boolean
-  encrypted: boolean
   filename: string | null
 }) {
   const [password, setPassword] = useState('')
@@ -63,11 +61,6 @@ export default function ShareAction({
 
   async function open() {
     if (busy || (withPassword && !password)) return
-    const key = linkKey()
-    if (encrypted && !key) {
-      setError('The link is incomplete — the key after # is missing')
-      return
-    }
     setBusy('open')
     setError('')
     try {
@@ -79,6 +72,7 @@ export default function ShareAction({
       }
       if (payload.content !== null) {
         if (isEncryptedText(payload.content)) {
+          const key = linkKey()
           if (!key) {
             setError('The link is incomplete — the key after # is missing')
             return
