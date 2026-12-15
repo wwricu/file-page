@@ -187,7 +187,7 @@ export default function UploadForm() {
           onClick={submit}
           disabled={busy || passwordInvalid || (!file && !text)}
         >
-          {progress !== null ? `Uploading ${progress}%` : busy ? 'Sharing...' : file ? 'Upload' : 'Share'}
+          {progress !== null ? `Uploading ${progress}%` : busy ? 'Sharing...' : 'Share'}
         </button>
         {progress !== null && (
           <div className="progress-track">
