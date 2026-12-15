@@ -77,7 +77,6 @@ label.check input {
 }
 
 .hint {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -90,34 +89,6 @@ label.check input {
   font-weight: 600;
   line-height: 1;
   cursor: help;
-}
-
-.hint::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 210px;
-  padding: 6px 9px;
-  border-radius: 6px;
-  background: var(--text);
-  color: #fff;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: center;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.15s ease;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.hint:hover::after,
-.hint:focus::after {
-  opacity: 1;
-  visibility: visible;
 }
 
 input[type='text'],

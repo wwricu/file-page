@@ -207,12 +207,7 @@ export default function UploadForm() {
             <input type="checkbox" checked={e2ee} onChange={(e) => setE2ee(e.target.checked)} />
             End-to-end encryption
           </label>
-          <span
-            className="hint"
-            tabIndex={0}
-            aria-label="The server cannot view or recover end-to-end encrypted files"
-            data-tip="The server cannot view or recover end-to-end encrypted files"
-          >?</span>
+          <span className="hint" title="The server cannot view or recover end-to-end encrypted files">?</span>
         </div>
         {passwordInvalid && <p className="error">Password must be 1-64 ASCII letters, digits or symbols</p>}
         <button
