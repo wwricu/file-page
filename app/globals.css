@@ -226,10 +226,19 @@ button.ghost {
   cursor: pointer;
 }
 
+.link-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .qr {
   display: flex;
   justify-content: center;
   padding: 12px 0;
+}
+
+.qr[data-ready='false'] {
+  visibility: hidden;
 }
 
 .meta-list {

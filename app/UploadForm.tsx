@@ -1,7 +1,6 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 import { formatSize } from '@/format'
 import { encryptBytes, encryptText, randomKey } from '@/crypto'
 
@@ -17,8 +16,6 @@ export default function UploadForm() {
   const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [shareUrl, setShareUrl] = useState('')
-  const [copied, setCopied] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const passwordInvalid = password !== '' && !/^[\x21-\x7e]{1,64}$/.test(password)
 
@@ -103,7 +100,7 @@ export default function UploadForm() {
             etags,
           })
         }
-        setShareUrl(`${location.origin}/s/${data.key}${key ? `#${key}` : ''}`)
+        location.assign(`/s/${encodeURIComponent(data.key)}/created${key ? `#${key}` : ''}`)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed')
@@ -111,31 +108,6 @@ export default function UploadForm() {
       setBusy(false)
       setProgress(null)
     }
-  }
-
-  async function copyUrl() {
-    await navigator.clipboard.writeText(shareUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  if (shareUrl) {
-    return (
-      <main>
-        <div className="card">
-          <h1>{file ? 'Upload complete' : 'Link created'}</h1>
-          <div className="link-row">
-            <input type="text" readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
-            <button onClick={copyUrl}>{copied ? 'Copied' : 'Copy'}</button>
-          </div>
-          <div className="qr">
-            <QRCodeSVG value={shareUrl} size={160} />
-          </div>
-          {e2ee && <p className="notice">The link carries the decryption key — share the whole link or it cannot be read.</p>}
-          {password && <p className="notice">The access password is not part of the link.</p>}
-        </div>
-      </main>
-    )
   }
 
   return (
@@ -167,11 +139,11 @@ export default function UploadForm() {
           />
         </div>
         <label className="field">
-          Text
           <textarea
             rows={6}
             maxLength={20000}
             placeholder="Text to share (optional)"
+            aria-label="Text"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -193,11 +165,11 @@ export default function UploadForm() {
           </select>
         </label>
         <label className="field">
-          Access password
           <input
             type="password"
             maxLength={64}
-            placeholder="Optional"
+            placeholder="Access password (optional)"
+            aria-label="Access password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -215,7 +187,7 @@ export default function UploadForm() {
           onClick={submit}
           disabled={busy || passwordInvalid || (!file && !text)}
         >
-          {progress !== null ? `Uploading ${progress}%` : busy ? 'Creating...' : file ? 'Upload' : 'Create link'}
+          {progress !== null ? `Uploading ${progress}%` : busy ? 'Sharing...' : file ? 'Upload' : 'Share'}
         </button>
         {progress !== null && (
           <div className="progress-track">

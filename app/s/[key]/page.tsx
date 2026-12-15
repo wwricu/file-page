@@ -3,32 +3,19 @@ import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
 import { formatSize } from '@/format'
 import ShareAction from './ShareAction'
+import { fetchShareInfo } from './share-info'
 
 export const dynamic = 'force-dynamic'
 
-interface ShareInfo {
-  filename: string | null
-  size: number | null
-  has_text: boolean
-  has_password: boolean
-  expire_time: string
-}
-
-async function fetchInfo(key: string): Promise<ShareInfo | null> {
-  const apiUrl = process.env.API_URL ?? 'http://localhost:8000'
-  const res = await fetch(`${apiUrl}/share/info/${encodeURIComponent(key)}`, { cache: 'no-store' })
-  return res.ok ? await res.json() : null
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
   const { key } = await params
-  const meta = await fetchInfo(key)
+  const meta = await fetchShareInfo(key)
   return meta === null ? {} : { title: meta.filename ?? 'Text share' }
 }
 
 export default async function SharePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params
-  const meta = await fetchInfo(key)
+  const meta = await fetchShareInfo(key)
   if (meta === null) {
     notFound()
   }
