@@ -50,11 +50,15 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
         {expired ? (
           <p className="notice">This link has expired</p>
         ) : burned ? (
-          <p className="notice">This text has already been read</p>
+          <p className="notice">This text has been deleted</p>
         ) : (
           <ShareAction
             action={`/api/share/${encodeURIComponent(key)}`}
+            burnAction={`/api/share/${encodeURIComponent(key)}/burn`}
             withPassword={meta.has_password}
+            encrypted={meta.encrypted}
+            burn={meta.burn}
+            hasText={meta.has_text}
             filename={meta.filename}
           />
         )}

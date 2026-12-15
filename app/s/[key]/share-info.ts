@@ -3,6 +3,8 @@ export interface ShareInfo {
   size: number | null
   has_text: boolean
   has_password: boolean
+  encrypted: boolean
+  burn: boolean
   expire_time: string
 }
 

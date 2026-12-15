@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { decryptBytes, decryptText, isEncrypted, isEncryptedText } from '@/crypto'
+import { useEffect, useRef, useState } from 'react'
+import { decryptBytes, decryptText } from '@/crypto'
 
 interface ShareRead {
   content: string | null
@@ -14,16 +14,24 @@ function saveBlob(data: Uint8Array<ArrayBuffer>, filename: string | null) {
   anchor.href = href
   anchor.download = filename ?? 'download'
   anchor.click()
-  URL.revokeObjectURL(href)
+  setTimeout(() => URL.revokeObjectURL(href), 0)
 }
 
 export default function ShareAction({
   action,
+  burnAction,
   withPassword,
+  encrypted,
+  burn,
+  hasText,
   filename,
 }: {
   action: string
+  burnAction: string
   withPassword: boolean
+  encrypted: boolean
+  burn: boolean
+  hasText: boolean
   filename: string | null
 }) {
   const [password, setPassword] = useState('')
@@ -34,9 +42,14 @@ export default function ShareAction({
   const [text, setText] = useState('')
   const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+  }, [])
 
   function linkKey(): string {
-    return location.hash.slice(1)
+    return window.location.hash.slice(1)
   }
 
   async function request(): Promise<ShareRead | null> {
@@ -59,6 +72,19 @@ export default function ShareAction({
     }
   }
 
+  async function confirmBurn() {
+    if (!burn || !hasText) return
+    try {
+      await fetch(burnAction, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withPassword ? { password } : {}),
+      })
+    } catch {
+      // The text is already displayed; expiry and scheduled cleanup still bound its lifetime.
+    }
+  }
+
   async function open() {
     if (busy || (withPassword && !password)) return
     setBusy('open')
@@ -70,25 +96,28 @@ export default function ShareAction({
         setBurned(true)
         return
       }
+      let plainText = ''
       if (payload.content !== null) {
-        if (isEncryptedText(payload.content)) {
+        if (encrypted) {
           const key = linkKey()
           if (!key) {
             setError('The link is incomplete — the key after # is missing')
             return
           }
           try {
-            setText(await decryptText(key, payload.content))
+            plainText = await decryptText(key, payload.content)
           } catch {
-            setError('Failed to decrypt the text')
+            setError('Failed to decrypt the text. Check the full link, including the part after #.')
             return
           }
         } else {
-          setText(payload.content)
+          plainText = payload.content
         }
       }
+      setText(plainText)
       setUrl(payload.url)
       setOpened(true)
+      if (plainText) void confirmBurn()
     } finally {
       setBusy(null)
     }
@@ -96,40 +125,28 @@ export default function ShareAction({
 
   async function downloadFile() {
     if (busy || url === null) return
+    if (!encrypted) {
+      window.location.assign(url)
+      return
+    }
+    const key = linkKey()
+    if (!key) {
+      setError('The link is incomplete — the key after # is missing')
+      return
+    }
     setBusy('file')
     setError('')
     try {
-      const probe = await fetch(url, { headers: { Range: 'bytes=0-15' } })
-      if (!probe.ok) {
+      const res = await fetch(url)
+      if (!res.ok) {
         setError('The download link has expired, reload the page')
         return
       }
-      const prefix = new Uint8Array(await probe.arrayBuffer())
-      if (!isEncrypted(prefix)) {
-        if (probe.status === 200) saveBlob(prefix, filename)
-        else location.href = url
-        return
-      }
-      const key = linkKey()
-      if (!key) {
-        setError('The link is incomplete — the key after # is missing')
-        return
-      }
-      let raw: Uint8Array<ArrayBuffer>
-      if (probe.status === 200) {
-        raw = prefix
-      } else {
-        const res = await fetch(url)
-        if (!res.ok) {
-          setError('The download link has expired, reload the page')
-          return
-        }
-        raw = new Uint8Array(await res.arrayBuffer())
-      }
+      const data = new Uint8Array(await res.arrayBuffer())
       try {
-        saveBlob(await decryptBytes(key, raw), filename)
+        saveBlob(await decryptBytes(key, data), filename)
       } catch {
-        setError('Failed to decrypt the file')
+        setError('Failed to decrypt the file. Check the full link, including the part after #.')
       }
     } catch {
       setError('Network error, please retry')
@@ -139,9 +156,14 @@ export default function ShareAction({
   }
 
   async function copyText() {
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+      copyTimer.current = setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError('Could not copy the text. Select it manually instead.')
+    }
   }
 
   return (
@@ -162,7 +184,7 @@ export default function ShareAction({
         </label>
       )}
       {burned ? (
-        <p className="notice">This text has already been read</p>
+        <p className="notice">This text has already been deleted</p>
       ) : !opened && (
         <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
           {busy === 'open' ? 'Loading...' : 'Open'}

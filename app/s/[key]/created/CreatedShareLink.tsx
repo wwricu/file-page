@@ -5,26 +5,26 @@ import { QRCodeSVG } from 'qrcode.react'
 
 export default function CreatedShareLink({
   baseUrl,
+  encrypted,
   withPassword,
 }: {
   baseUrl: string
+  encrypted: boolean
   withPassword: boolean
 }) {
   const [shareUrl, setShareUrl] = useState(baseUrl)
-  const [encrypted, setEncrypted] = useState(false)
   const [ready, setReady] = useState(false)
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    const hash = window.location.hash
+    const hash = encrypted ? window.location.hash : ''
     setShareUrl(`${baseUrl}${hash}`)
-    setEncrypted(hash.length > 1)
     setReady(true)
     return () => {
       if (copyTimer.current !== null) clearTimeout(copyTimer.current)
     }
-  }, [baseUrl])
+  }, [baseUrl, encrypted])
 
   async function copyUrl() {
     await navigator.clipboard.writeText(shareUrl)
@@ -45,7 +45,7 @@ export default function CreatedShareLink({
         <QRCodeSVG value={shareUrl} size={160} />
       </div>
       {encrypted && (
-        <p className="notice">The link carries the decryption key — share the whole link or it cannot be read.</p>
+        <p className="notice">Send the whole link, including the part after #, or the content cannot be decrypted.</p>
       )}
       {withPassword && <p className="notice">The access password is not part of the link.</p>}
     </>

@@ -7,19 +7,18 @@ export default async function Home() {
   const cookie = (await headers()).get('cookie') ?? ''
   let authed = false
   try {
-    const res = await fetch(`${process.env.API_URL ?? 'http://localhost:8000'}/share/create`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', cookie },
-      body: '{}',
+    const res = await fetch(`${process.env.API_URL ?? 'http://localhost:8000'}/admin/info`, {
+      headers: { cookie },
+      cache: 'no-store',
     })
-    authed = res.status !== 401 && res.status !== 403
+    authed = res.ok
   } catch {}
 
   if (!authed) {
     return (
       <main>
         <div className="card">
-          <p className="notice" style={{margin: 0}}>Sign in to upload</p>
+          <a className="signin" href="https://admin.wwr.icu/login">Sign in to upload</a>
         </div>
       </main>
     )

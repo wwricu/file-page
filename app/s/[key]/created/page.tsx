@@ -28,6 +28,7 @@ export default async function CreatedSharePage({ params }: { params: Promise<{ k
         <h1>{meta.filename !== null ? 'Upload complete' : 'Link created'}</h1>
         <CreatedShareLink
           baseUrl={`${origin}/s/${encodeURIComponent(key)}`}
+          encrypted={meta.encrypted}
           withPassword={meta.has_password}
         />
       </div>

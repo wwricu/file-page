@@ -151,7 +151,7 @@ export default function UploadForm() {
         {text !== '' && (
           <label className="check">
             <input type="checkbox" checked={burn} onChange={(e) => setBurn(e.target.checked)} />
-            Text can only be read once
+            Delete text after it is opened
           </label>
         )}
         <label className="field">

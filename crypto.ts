@@ -34,7 +34,7 @@ export async function encryptBytes(key: string, data: Uint8Array<ArrayBuffer>): 
   return out
 }
 
-export function isEncrypted(data: Uint8Array): boolean {
+function isEncrypted(data: Uint8Array): boolean {
   return data.length > MAGIC_BYTES.length && MAGIC_BYTES.every((byte, i) => data[i] === byte)
 }
 
@@ -55,7 +55,7 @@ export async function encryptText(key: string, text: string): Promise<string> {
   return MAGIC + toB64Url(out)
 }
 
-export function isEncryptedText(content: string): boolean {
+function isEncryptedText(content: string): boolean {
   return content.startsWith(MAGIC)
 }
 
