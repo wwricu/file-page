@@ -42,7 +42,6 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   return (
     <main>
       <div className="card">
-        <h1>{meta.filename !== null ? 'File share' : 'Text share'}</h1>
         <div className="meta-list">
           {meta.filename !== null && (
             <div>
