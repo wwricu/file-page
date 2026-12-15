@@ -19,8 +19,7 @@ export default async function Home() {
     return (
       <main>
         <div className="card">
-          <h1>File Drop</h1>
-          <p className="notice">Sign in to upload</p>
+          <p className="notice" style={{margin: 0}}>Sign in to upload</p>
         </div>
       </main>
     )

@@ -162,7 +162,7 @@ export default function ShareAction({
         </label>
       )}
       {burned ? (
-        <p className="notice">The text has been burned</p>
+        <p className="notice">This text has already been read</p>
       ) : !opened && (
         <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
           {busy === 'open' ? 'Loading...' : 'Open'}

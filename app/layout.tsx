@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'File Drop',
+  title: 'Share - wwr.icu',
   description: 'Temporary file sharing',
   robots: { index: false, follow: false },
 }

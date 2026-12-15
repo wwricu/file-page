@@ -22,15 +22,19 @@ export default function UploadForm() {
   const inputRef = useRef<HTMLInputElement>(null)
   const passwordInvalid = password !== '' && !/^[\x21-\x7e]{1,64}$/.test(password)
 
-  function putFile(url: string, body: Blob): Promise<void> {
+  function putPart(url: string, body: Blob, onProgress: (loaded: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('PUT', url)
       xhr.setRequestHeader('Content-Type', 'application/octet-stream')
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100))
+        if (e.lengthComputable) onProgress(e.loaded)
       }
-      xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)))
+      xhr.onload = () => {
+        const etag = xhr.getResponseHeader('ETag')
+        if (xhr.status === 200 && etag !== null) resolve(etag)
+        else reject(new Error(xhr.status === 200 ? 'Missing ETag from storage' : `Upload failed (${xhr.status})`))
+      }
       xhr.onerror = () => reject(new Error('Network error, please retry'))
       xhr.send(body)
     })
@@ -51,6 +55,7 @@ export default function UploadForm() {
       const message = typeof detail === 'string' ? detail : detail?.[0]?.msg
       throw new Error(message ?? `Request failed (${res.status})`)
     }
+    if (res.status === 204) return null
     return res.json()
   }
 
@@ -60,7 +65,7 @@ export default function UploadForm() {
     if (passwordInvalid) return
     setError('')
     if (e2ee && file && file.size > E2EE_FILE_LIMIT) {
-      setError('E2EE files are limited to 100 MB')
+      setError('End-to-end encrypted files are limited to 100 MB')
       return
     }
     setBusy(true)
@@ -78,11 +83,26 @@ export default function UploadForm() {
         ...(file ? { filename: file.name, size: payload!.size } : {}),
         ...(content ? { content } : {}),
         ...(text ? { burn } : {}),
+        ...(e2ee ? { encrypted: true } : {}),
         expire_seconds: expireSeconds,
         password: password || undefined,
       })
       if (data) {
-        if (data.put_url) await putFile(data.put_url, payload!)
+        if (payload) {
+          const body = payload
+          const etags: string[] = []
+          for (let i = 0; i < data.part_urls.length; i++) {
+            const start = i * data.part_size
+            const etag = await putPart(data.part_urls[i], body.slice(start, start + data.part_size), (loaded) => {
+              setProgress(Math.round(((start + loaded) / body.size) * 100))
+            })
+            etags.push(etag)
+          }
+          await postJSON(`/api/share/${data.key}/complete`, {
+            upload_id: data.upload_id,
+            etags,
+          })
+        }
         setShareUrl(`${location.origin}/s/${data.key}${key ? `#${key}` : ''}`)
       }
     } catch (e) {
@@ -121,7 +141,6 @@ export default function UploadForm() {
   return (
     <main>
       <div className="card">
-        <h1>File Drop</h1>
         <div
           className={`dropzone${file ? ' has-file' : ''}`}
           onClick={() => inputRef.current?.click()}
@@ -160,7 +179,7 @@ export default function UploadForm() {
         {text !== '' && (
           <label className="check">
             <input type="checkbox" checked={burn} onChange={(e) => setBurn(e.target.checked)} />
-            Burn the text after one read
+            Text can only be read once
           </label>
         )}
         <label className="field">
@@ -178,16 +197,23 @@ export default function UploadForm() {
           <input
             type="password"
             maxLength={64}
-            placeholder="Leave empty for no password"
+            placeholder="Optional"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <label className="check">
-          <input type="checkbox" checked={e2ee} onChange={(e) => setE2ee(e.target.checked)} />
-          Encrypt in the browser (E2EE)
-        </label>
-        {e2ee && <p className="notice">The server only stores ciphertext; the key goes into the link after #.</p>}
+        <div className="check-row">
+          <label className="check">
+            <input type="checkbox" checked={e2ee} onChange={(e) => setE2ee(e.target.checked)} />
+            End-to-end encryption
+          </label>
+          <span
+            className="hint"
+            tabIndex={0}
+            aria-label="The server cannot view or recover end-to-end encrypted files"
+            data-tip="The server cannot view or recover end-to-end encrypted files"
+          >?</span>
+        </div>
         {passwordInvalid && <p className="error">Password must be 1-64 ASCII letters, digits or symbols</p>}
         <button
           className="primary"
