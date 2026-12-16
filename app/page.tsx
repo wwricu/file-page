@@ -18,7 +18,7 @@ export default async function Home() {
     return (
       <main>
         <div className="card">
-          <a className="signin" href="https://admin.wwr.icu/login">Sign in to upload</a>
+          <p className="notice" style={{margin: 0}}>Sign in to upload</p>
         </div>
       </main>
     )
