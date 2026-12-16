@@ -57,6 +57,8 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
             withPassword={meta.has_password}
             encrypted={meta.encrypted}
             filename={meta.filename}
+            deleteOnRead={meta.has_text && meta.delete_on_read}
+            autoOpen={!meta.has_password && (!meta.has_text || meta.delete_on_read === false)}
           />
         )}
       </div>

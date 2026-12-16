@@ -4,6 +4,7 @@ export interface ShareInfo {
   has_text: boolean
   has_password: boolean
   encrypted: boolean
+  delete_on_read: boolean
   expire_time: string
 }
 

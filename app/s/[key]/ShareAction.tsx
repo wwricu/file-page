@@ -22,11 +22,15 @@ export default function ShareAction({
   withPassword,
   encrypted,
   filename,
+  deleteOnRead,
+  autoOpen,
 }: {
   action: string
   withPassword: boolean
   encrypted: boolean
   filename: string | null
+  deleteOnRead: boolean
+  autoOpen: boolean
 }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState<'open' | 'file' | null>(null)
@@ -37,6 +41,10 @@ export default function ShareAction({
   const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (autoOpen) open().then()
+  }, [])
 
   useEffect(() => () => {
     if (copyTimer.current !== null) clearTimeout(copyTimer.current)
@@ -165,9 +173,14 @@ export default function ShareAction({
       {deleted ? (
         <p className="notice">This text has already been deleted</p>
       ) : !opened && (
-        <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
-          {busy === 'open' ? 'Loading...' : 'Open'}
-        </button>
+        <>
+          {deleteOnRead && (
+            <p className="notice">This share contains text that will be deleted after it is read.</p>
+          )}
+          <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
+            {busy === 'open' ? 'Loading...' : 'Open'}
+          </button>
+        </>
       )}
       {url !== null && (
         <button
