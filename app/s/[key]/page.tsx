@@ -54,11 +54,8 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
         ) : (
           <ShareAction
             action={`/api/share/${encodeURIComponent(key)}`}
-            burnAction={`/api/share/${encodeURIComponent(key)}/burn`}
             withPassword={meta.has_password}
             encrypted={meta.encrypted}
-            burn={meta.burn}
-            hasText={meta.has_text}
             filename={meta.filename}
           />
         )}

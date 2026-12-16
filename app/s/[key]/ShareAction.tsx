@@ -19,19 +19,13 @@ function saveBlob(data: Uint8Array<ArrayBuffer>, filename: string | null) {
 
 export default function ShareAction({
   action,
-  burnAction,
   withPassword,
   encrypted,
-  burn,
-  hasText,
   filename,
 }: {
   action: string
-  burnAction: string
   withPassword: boolean
   encrypted: boolean
-  burn: boolean
-  hasText: boolean
   filename: string | null
 }) {
   const [password, setPassword] = useState('')
@@ -72,21 +66,13 @@ export default function ShareAction({
     }
   }
 
-  async function confirmBurn() {
-    if (!burn || !hasText) return
-    try {
-      await fetch(burnAction, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withPassword ? { password } : {}),
-      })
-    } catch {
-      // The text is already displayed; expiry and scheduled cleanup still bound its lifetime.
-    }
-  }
-
   async function open() {
     if (busy || (withPassword && !password)) return
+    const key = encrypted ? linkKey() : ''
+    if (encrypted && !key) {
+      setError('The link is incomplete — the key after # is missing')
+      return
+    }
     setBusy('open')
     setError('')
     try {
@@ -99,11 +85,6 @@ export default function ShareAction({
       let plainText = ''
       if (payload.content !== null) {
         if (encrypted) {
-          const key = linkKey()
-          if (!key) {
-            setError('The link is incomplete — the key after # is missing')
-            return
-          }
           try {
             plainText = await decryptText(key, payload.content)
           } catch {
@@ -117,7 +98,6 @@ export default function ShareAction({
       setText(plainText)
       setUrl(payload.url)
       setOpened(true)
-      if (plainText) void confirmBurn()
     } finally {
       setBusy(null)
     }
