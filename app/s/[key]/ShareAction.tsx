@@ -154,7 +154,7 @@ export default function ShareAction({
   }
 
   return (
-    <>
+    <div className="share-action">
       {withPassword && !opened && !deleted && (
         <label className="field">
           Password
@@ -172,32 +172,29 @@ export default function ShareAction({
       )}
       {deleted ? (
         <p className="notice">This text has already been deleted</p>
-      ) : !opened && (
-        <>
-          {deleteOnRead && (
-            <p className="notice">This share contains text that will be deleted after it is read.</p>
-          )}
-          <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
-            {busy === 'open' ? 'Loading...' : 'Open'}
-          </button>
-        </>
-      )}
-      {url !== null && (
-        <button
-          className={text ? 'ghost' : 'primary'}
-          onClick={downloadFile}
-          disabled={busy !== null}
-        >
-          {busy === 'file' ? 'Loading...' : 'Download file'}
+      ) : !opened ? (
+        <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
+          {busy === 'open' ? 'Loading...' : 'Open'}
         </button>
-      )}
-      {text && (
+      ) : (
         <>
-          <pre className="text-body">{text}</pre>
-          <button className="ghost" onClick={copyText}>{copied ? 'Copied' : 'Copy text'}</button>
+          {url !== null && (
+            <button className="primary" onClick={downloadFile} disabled={busy !== null}>
+              {busy === 'file' ? 'Loading...' : 'Download file'}
+            </button>
+          )}
+          {text && (
+            <section className="text-section">
+              <pre className="text-body">{text}</pre>
+              <button className="ghost" onClick={copyText}>{copied ? 'Copied' : 'Copy text'}</button>
+              {deleteOnRead && (
+                <p className="notice">This text will not be shown again. Copy it now.</p>
+              )}
+            </section>
+          )}
         </>
       )}
       {error && <p className="error">{error}</p>}
-    </>
+    </div>
   )
 }

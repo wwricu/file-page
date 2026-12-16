@@ -151,7 +151,9 @@ textarea:focus {
   outline-offset: -1px;
 }
 
-button.primary {
+button.primary,
+a.primary {
+  display: block;
   width: 100%;
   padding: 10px;
   font-size: 15px;
@@ -162,9 +164,12 @@ button.primary {
   border-radius: 8px;
   cursor: pointer;
   margin-top: 8px;
+  text-align: center;
+  text-decoration: none;
 }
 
-button.primary:hover {
+button.primary:hover,
+a.primary:hover {
   background: var(--accent-hover);
 }
 
@@ -174,13 +179,20 @@ button.primary:disabled {
 }
 
 button.ghost {
-  padding: 8px 14px;
-  font-size: 13px;
+  display: block;
+  width: 100%;
+  padding: 9px 14px;
+  font-size: 14px;
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: #fff;
   cursor: pointer;
-  margin-bottom: 12px;
+  text-align: center;
+}
+
+button.ghost:hover {
+  background: var(--bg);
 }
 
 .text-body {
@@ -296,6 +308,42 @@ button.ghost {
 .meta-list .v {
   word-break: break-all;
   text-align: right;
+}
+
+.share-card {
+  padding-bottom: 20px;
+}
+
+.share-action {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.share-action label.field,
+.share-action .error,
+.share-action > .notice {
+  margin: 0;
+}
+
+.share-action button.primary {
+  margin-top: 0;
+}
+
+.text-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.share-action > button.primary + .text-section {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.text-section .text-body,
+.text-section .notice {
+  margin: 0;
 }
 
 .notice {

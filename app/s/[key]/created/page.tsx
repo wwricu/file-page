@@ -25,11 +25,12 @@ export default async function CreatedSharePage({ params }: { params: Promise<{ k
   return (
     <main>
       <div className="card">
-        <h1>{meta.filename !== null ? 'Upload complete' : 'Link created'}</h1>
+        <h1>Share created</h1>
         <CreatedShareLink
           baseUrl={`${origin}/s/${encodeURIComponent(key)}`}
           encrypted={meta.encrypted}
         />
+        <a className="primary" href="/" target="_blank" rel="noopener noreferrer">New share</a>
       </div>
     </main>
   )
