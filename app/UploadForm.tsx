@@ -12,7 +12,7 @@ export default function UploadForm() {
   const [text, setText] = useState('')
   const [expireSeconds, setExpireSeconds] = useState(604800)
   const [password, setPassword] = useState('')
-  const [burn, setBurn] = useState(true)
+  const [deleteOnRead, setDeleteOnRead] = useState(true)
   const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -79,7 +79,7 @@ export default function UploadForm() {
       const data = await postJSON('/api/share/create', {
         ...(file ? { filename: file.name, size: payload!.size } : {}),
         ...(content ? { content } : {}),
-        ...(text ? { burn } : {}),
+        ...(text ? { delete_on_read: deleteOnRead } : {}),
         ...(e2ee ? { encrypted: true } : {}),
         expire_seconds: expireSeconds,
         password: password || undefined,
@@ -150,7 +150,7 @@ export default function UploadForm() {
         </label>
         {text !== '' && (
           <label className="check">
-            <input type="checkbox" checked={burn} onChange={(e) => setBurn(e.target.checked)} />
+            <input type="checkbox" checked={deleteOnRead} onChange={(e) => setDeleteOnRead(e.target.checked)} />
             Delete text after it is opened
           </label>
         )}

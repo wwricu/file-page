@@ -32,7 +32,7 @@ export default function ShareAction({
   const [busy, setBusy] = useState<'open' | 'file' | null>(null)
   const [error, setError] = useState('')
   const [opened, setOpened] = useState(false)
-  const [burned, setBurned] = useState(false)
+  const [deleted, setDeleted] = useState(false)
   const [text, setText] = useState('')
   const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -79,7 +79,7 @@ export default function ShareAction({
       const payload = await request()
       if (payload === null) return
       if (payload.content === null && payload.url === null) {
-        setBurned(true)
+        setDeleted(true)
         return
       }
       let plainText = ''
@@ -148,7 +148,7 @@ export default function ShareAction({
 
   return (
     <>
-      {withPassword && !opened && !burned && (
+      {withPassword && !opened && !deleted && (
         <label className="field">
           Password
           <input
@@ -163,7 +163,7 @@ export default function ShareAction({
           />
         </label>
       )}
-      {burned ? (
+      {deleted ? (
         <p className="notice">This text has already been deleted</p>
       ) : !opened && (
         <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>

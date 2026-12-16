@@ -24,7 +24,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
   const timeZone = requested && Intl.supportedValuesOf('timeZone').includes(requested) ? requested : 'UTC'
   const expireLocal = expireTime.toLocaleString('en-US', { hour12: false, timeZone })
   const expired = expireTime <= new Date()
-  const burned = meta.filename === null && !meta.has_text
+  const deleted = meta.filename === null && !meta.has_text
 
   return (
     <main>
@@ -49,7 +49,7 @@ export default async function SharePage({ params }: { params: Promise<{ key: str
         </div>
         {expired ? (
           <p className="notice">This link has expired</p>
-        ) : burned ? (
+        ) : deleted ? (
           <p className="notice">This text has been deleted</p>
         ) : (
           <ShareAction
