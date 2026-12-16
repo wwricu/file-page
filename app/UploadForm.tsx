@@ -113,7 +113,7 @@ export default function UploadForm() {
               <div>{formatSize(file.size)}</div>
             </>
           ) : (
-            'Attach a file (optional)'
+            'Share a file (optional)'
           )}
           <input
             ref={inputRef}
@@ -126,7 +126,7 @@ export default function UploadForm() {
           <textarea
             rows={6}
             maxLength={20000}
-            placeholder="Text to share (optional)"
+            placeholder="Share text (optional)"
             aria-label="Text"
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -135,7 +135,7 @@ export default function UploadForm() {
         {text !== '' && (
           <label className="check">
             <input type="checkbox" checked={deleteOnRead} onChange={(e) => setDeleteOnRead(e.target.checked)} />
-            Delete text after it is opened
+            Delete text after read
           </label>
         )}
         <label className="field">

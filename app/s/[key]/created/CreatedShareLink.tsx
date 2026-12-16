@@ -6,11 +6,9 @@ import { QRCodeSVG } from 'qrcode.react'
 export default function CreatedShareLink({
   baseUrl,
   encrypted,
-  withPassword,
 }: {
   baseUrl: string
   encrypted: boolean
-  withPassword: boolean
 }) {
   const [shareUrl, setShareUrl] = useState(baseUrl)
   const [ready, setReady] = useState(false)
@@ -44,10 +42,6 @@ export default function CreatedShareLink({
       <div className="qr" data-ready={ready}>
         <QRCodeSVG value={shareUrl} size={160} />
       </div>
-      {encrypted && (
-        <p className="notice">Send the whole link, including the part after #, or the content cannot be decrypted.</p>
-      )}
-      {withPassword && <p className="notice">The access password is not part of the link.</p>}
     </>
   )
 }

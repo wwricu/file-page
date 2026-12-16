@@ -29,7 +29,6 @@ export default async function CreatedSharePage({ params }: { params: Promise<{ k
         <CreatedShareLink
           baseUrl={`${origin}/s/${encodeURIComponent(key)}`}
           encrypted={meta.encrypted}
-          withPassword={meta.has_password}
         />
       </div>
     </main>
