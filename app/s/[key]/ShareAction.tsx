@@ -1,15 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { decryptBytes, decryptText } from '@/crypto'
+import { decryptFile, decryptText } from '@/crypto'
 
 interface ShareRead {
   content: string | null
   url: string | null
 }
 
-function saveBlob(data: Uint8Array<ArrayBuffer>, filename: string | null) {
-  const href = URL.createObjectURL(new Blob([data]))
+function saveBlob(data: Blob, filename: string | null) {
+  const href = URL.createObjectURL(data)
   const anchor = document.createElement('a')
   anchor.href = href
   anchor.download = filename ?? 'download'
@@ -122,9 +122,8 @@ export default function ShareAction({
         setError('The download link has expired, reload the page')
         return
       }
-      const data = new Uint8Array(await res.arrayBuffer())
       try {
-        saveBlob(await decryptBytes(key, data), filename)
+        saveBlob(await decryptFile(key, res), filename)
       } catch {
         setError('Failed to decrypt the file. Check the full link, including the part after #.')
       }

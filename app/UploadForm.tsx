@@ -2,9 +2,9 @@
 
 import { useRef, useState } from 'react'
 import { formatSize } from '@/format'
-import { encryptBytes, encryptText, randomKey } from '@/crypto'
+import { encryptedFileSize, encryptFile, encryptText, randomKey } from '@/crypto'
 
-const E2EE_FILE_LIMIT = 100 * 1024 * 1024
+const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024
 
 export default function UploadForm() {
   const [error, setError] = useState('')
@@ -19,19 +19,15 @@ export default function UploadForm() {
   const inputRef = useRef<HTMLInputElement>(null)
   const passwordInvalid = password !== '' && !/^[\x21-\x7e]{1,64}$/.test(password)
 
-  function putPart(url: string, body: Blob, onProgress: (loaded: number) => void): Promise<string> {
+  function putFile(url: string, body: Blob): Promise<void> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('PUT', url)
       xhr.setRequestHeader('Content-Type', 'application/octet-stream')
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) onProgress(e.loaded)
+        if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100))
       }
-      xhr.onload = () => {
-        const etag = xhr.getResponseHeader('ETag')
-        if (xhr.status === 200 && etag !== null) resolve(etag)
-        else reject(new Error(xhr.status === 200 ? 'Missing ETag from storage' : `Upload failed (${xhr.status})`))
-      }
+      xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)))
       xhr.onerror = () => reject(new Error('Network error, please retry'))
       xhr.send(body)
     })
@@ -61,12 +57,11 @@ export default function UploadForm() {
     if (!file && !text) return
     if (passwordInvalid) return
     setError('')
-    if (e2ee && file && file.size > E2EE_FILE_LIMIT) {
-      setError('End-to-end encrypted files are limited to 100 MB')
+    if (file && (e2ee ? encryptedFileSize(file.size) : file.size) > MAX_FILE_SIZE) {
+      setError('Files are limited to 5 GB')
       return
     }
     setBusy(true)
-    if (file) setProgress(0)
     try {
       let content: string | undefined = text || undefined
       let payload: Blob | null = file
@@ -74,7 +69,7 @@ export default function UploadForm() {
       if (e2ee) {
         key = randomKey()
         if (text) content = await encryptText(key, text)
-        if (file) payload = new Blob([await encryptBytes(key, new Uint8Array(await file.arrayBuffer()))])
+        if (file) payload = await encryptFile(key, file)
       }
       const data = await postJSON('/api/share/create', {
         ...(file ? { filename: file.name, size: payload!.size } : {}),
@@ -85,20 +80,9 @@ export default function UploadForm() {
         password: password || undefined,
       })
       if (data) {
-        if (payload) {
-          const body = payload
-          const etags: string[] = []
-          for (let i = 0; i < data.part_urls.length; i++) {
-            const start = i * data.part_size
-            const etag = await putPart(data.part_urls[i], body.slice(start, start + data.part_size), (loaded) => {
-              setProgress(Math.round(((start + loaded) / body.size) * 100))
-            })
-            etags.push(etag)
-          }
-          await postJSON(`/api/share/${data.key}/complete`, {
-            upload_id: data.upload_id,
-            etags,
-          })
+        if (data.put_url) {
+          setProgress(0)
+          await putFile(data.put_url, payload!)
         }
         location.assign(`/s/${encodeURIComponent(data.key)}/created${key ? `#${key}` : ''}`)
       }

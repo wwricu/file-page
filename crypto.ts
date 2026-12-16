@@ -1,6 +1,10 @@
 const MAGIC = 'WWRE1:'
+const FILE_MAGIC = new TextEncoder().encode('WWRE2:')
+const FILE_HEADER_BYTES = FILE_MAGIC.length + 4 + 8
+const CHUNK_BYTES = 16 * 1024 * 1024
 const IV_BYTES = 12
-const MAGIC_BYTES = new TextEncoder().encode(MAGIC)
+const TAG_BYTES = 16
+const RECORD_OVERHEAD = IV_BYTES + TAG_BYTES
 
 function toB64Url(bytes: Uint8Array): string {
   let binary = ''
@@ -24,25 +28,86 @@ async function importKey(key: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', fromB64Url(key), 'AES-GCM', false, ['encrypt', 'decrypt'])
 }
 
-export async function encryptBytes(key: string, data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES))
-  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await importKey(key), data))
-  const out = new Uint8Array(MAGIC_BYTES.length + IV_BYTES + cipher.length)
-  out.set(MAGIC_BYTES, 0)
-  out.set(iv, MAGIC_BYTES.length)
-  out.set(cipher, MAGIC_BYTES.length + IV_BYTES)
-  return out
+function chunkAad(index: number): Uint8Array<ArrayBuffer> {
+  const aad = new Uint8Array(4)
+  new DataView(aad.buffer).setUint32(0, index)
+  return aad
 }
 
-function isEncrypted(data: Uint8Array): boolean {
-  return data.length > MAGIC_BYTES.length && MAGIC_BYTES.every((byte, i) => data[i] === byte)
+export function encryptedFileSize(size: number): number {
+  return FILE_HEADER_BYTES + size + Math.ceil(size / CHUNK_BYTES) * RECORD_OVERHEAD
 }
 
-export async function decryptBytes(key: string, data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  if (!isEncrypted(data)) throw new Error('Payload is not encrypted')
-  const iv = data.slice(MAGIC_BYTES.length, MAGIC_BYTES.length + IV_BYTES)
-  const cipher = data.slice(MAGIC_BYTES.length + IV_BYTES)
-  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await importKey(key), cipher))
+export async function encryptFile(key: string, file: Blob): Promise<Blob> {
+  const cryptoKey = await importKey(key)
+  const header = new Uint8Array(FILE_HEADER_BYTES)
+  header.set(FILE_MAGIC, 0)
+  const view = new DataView(header.buffer)
+  view.setUint32(FILE_MAGIC.length, CHUNK_BYTES)
+  view.setBigUint64(FILE_MAGIC.length + 4, BigInt(file.size))
+  const parts: Blob[] = [new Blob([header])]
+  for (let offset = 0, index = 0; offset < file.size; offset += CHUNK_BYTES, index++) {
+    const data = new Uint8Array(await file.slice(offset, offset + CHUNK_BYTES).arrayBuffer())
+    const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES))
+    const cipher = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: chunkAad(index) },
+      cryptoKey,
+      data
+    )
+    parts.push(new Blob([iv, cipher]))
+  }
+  return new Blob(parts)
+}
+
+export async function decryptFile(key: string, res: Response): Promise<Blob> {
+  if (res.body === null) throw new Error('Empty response body')
+  const reader = res.body.getReader()
+  let buffer = new Uint8Array(0)
+  async function readExact(length: number): Promise<Uint8Array<ArrayBuffer>> {
+    while (buffer.length < length) {
+      const { done, value } = await reader.read()
+      if (done || value === undefined) throw new Error('Unexpected end of file')
+      if (buffer.length === 0) {
+        buffer = value
+      } else {
+        const merged = new Uint8Array(buffer.length + value.length)
+        merged.set(buffer)
+        merged.set(value, buffer.length)
+        buffer = merged
+      }
+    }
+    const out = buffer.slice(0, length) as Uint8Array<ArrayBuffer>
+    buffer = buffer.slice(length)
+    return out
+  }
+  try {
+    const header = await readExact(FILE_HEADER_BYTES)
+    if (!FILE_MAGIC.every((byte, i) => header[i] === byte)) throw new Error('Payload is not encrypted')
+    const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
+    const chunkSize = view.getUint32(FILE_MAGIC.length)
+    if (chunkSize === 0) throw new Error('Invalid chunk size')
+    const totalSize = Number(view.getBigUint64(FILE_MAGIC.length + 4))
+    if (!Number.isSafeInteger(totalSize) || totalSize < 0) throw new Error('Invalid file size')
+    const cryptoKey = await importKey(key)
+    const parts: Blob[] = []
+    let remaining = totalSize
+    for (let index = 0; remaining > 0; index++) {
+      const plainLength = Math.min(chunkSize, remaining)
+      const record = await readExact(IV_BYTES + plainLength + TAG_BYTES)
+      const iv = record.slice(0, IV_BYTES)
+      const cipher = record.slice(IV_BYTES)
+      const plain = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv, additionalData: chunkAad(index) },
+        cryptoKey,
+        cipher
+      )
+      parts.push(new Blob([plain]))
+      remaining -= plainLength
+    }
+    return new Blob(parts)
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
 }
 
 export async function encryptText(key: string, text: string): Promise<string> {
