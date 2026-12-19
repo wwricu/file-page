@@ -1,5 +1,5 @@
 {
-  "name": "file-page",
+  "name": "share-page",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3100",

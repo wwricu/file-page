@@ -10,13 +10,16 @@ export default function UploadForm() {
   const [error, setError] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [text, setText] = useState('')
-  const [expireSeconds, setExpireSeconds] = useState(604800)
+  const [expireValue, setExpireValue] = useState('1')
+  const [expireUnit, setExpireUnit] = useState<number | 'never'>(3600)
   const [password, setPassword] = useState('')
-  const [deleteOnRead, setDeleteOnRead] = useState(true)
+  const [deleteOnRead, setDeleteOnRead] = useState(false)
   const [e2ee, setE2ee] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const expireSeconds = expireUnit === 'never' ? null : Number(expireValue) * expireUnit
+  const expireInvalid = expireUnit !== 'never' && (!/^[1-9]\d*$/.test(expireValue) || Number(expireValue) * expireUnit > 30 * 86400)
   const passwordInvalid = password !== '' && !/^[\x21-\x7e]{1,64}$/.test(password)
 
   function putFile(url: string, body: Blob): Promise<void> {
@@ -28,7 +31,7 @@ export default function UploadForm() {
         if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100))
       }
       xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)))
-      xhr.onerror = () => reject(new Error('Network error, please retry'))
+      xhr.onerror = () => reject(new Error('Network error. Please try again.'))
       xhr.send(body)
     })
   }
@@ -55,10 +58,10 @@ export default function UploadForm() {
   async function submit() {
     if (busy) return
     if (!file && !text) return
-    if (passwordInvalid) return
+    if (expireInvalid || passwordInvalid) return
     setError('')
     if (file && (e2ee ? encryptedFileSize(file.size) : file.size) > MAX_FILE_SIZE) {
-      setError('Files are limited to 5 GB')
+      setError('Files can be up to 5 GB')
       return
     }
     setBusy(true)
@@ -84,10 +87,10 @@ export default function UploadForm() {
           setProgress(0)
           await putFile(data.put_url, payload!)
         }
-        location.assign(`/s/${encodeURIComponent(data.key)}/created${key ? `#${key}` : ''}`)
+        location.assign(`/created/${encodeURIComponent(data.key)}${key ? `#${key}` : ''}`)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed')
+      setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
       setProgress(null)
@@ -96,7 +99,7 @@ export default function UploadForm() {
 
   return (
     <main>
-      <div className="card">
+      <div className="card upload-card">
         <div
           className={`dropzone${file ? ' has-file' : ''}`}
           onClick={() => inputRef.current?.click()}
@@ -113,7 +116,7 @@ export default function UploadForm() {
               <div>{formatSize(file.size)}</div>
             </>
           ) : (
-            'Share a file (optional)'
+            'Drop a file or click to browse'
           )}
           <input
             ref={inputRef}
@@ -126,8 +129,8 @@ export default function UploadForm() {
           <textarea
             rows={6}
             maxLength={20000}
-            placeholder="Share text (optional)"
-            aria-label="Text"
+            placeholder="Type or paste text (optional)"
+            aria-label="Text to share"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -135,25 +138,53 @@ export default function UploadForm() {
         {text !== '' && (
           <label className="check">
             <input type="checkbox" checked={deleteOnRead} onChange={(e) => setDeleteOnRead(e.target.checked)} />
-            Delete text after read
+            Delete text once read
           </label>
         )}
-        <label className="field">
+        <div className="field">
           Expires in
-          <select value={expireSeconds} onChange={(e) => setExpireSeconds(Number(e.target.value))}>
-            <option value={3600}>1 hour</option>
-            <option value={43200}>12 hours</option>
-            <option value={86400}>1 day</option>
-            <option value={604800}>7 days</option>
-            <option value={2592000}>30 days</option>
-          </select>
-        </label>
+          <div className="expire-row">
+            {expireUnit !== 'never' && (
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={expireValue}
+                onChange={(e) => setExpireValue(e.target.value)}
+              />
+            )}
+            <div className="unit-toggle" role="group" aria-label="Expiry unit">
+              <button
+                type="button"
+                className={expireUnit === 3600 ? 'active' : ''}
+                onClick={() => setExpireUnit(3600)}
+              >
+                hours
+              </button>
+              <button
+                type="button"
+                className={expireUnit === 86400 ? 'active' : ''}
+                onClick={() => setExpireUnit(86400)}
+              >
+                days
+              </button>
+              <button
+                type="button"
+                className={expireUnit === 'never' ? 'active' : ''}
+                onClick={() => setExpireUnit('never')}
+              >
+                never
+              </button>
+            </div>
+          </div>
+        </div>
+        {expireInvalid && <p className="error">Enter a whole number (max 30 days)</p>}
         <label className="field">
           <input
             type="password"
             maxLength={64}
-            placeholder="Access password (optional)"
-            aria-label="Access password"
+            placeholder="Password (optional)"
+            aria-label="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -166,15 +197,15 @@ export default function UploadForm() {
           <span
             className="hint"
             tabIndex={0}
-            aria-label="The server cannot view or recover end-to-end encrypted files"
-            data-tip="The server cannot view or recover end-to-end encrypted files"
+            aria-label="Encrypted in your browser. The server can't read it."
+            data-tip="Encrypted in your browser. The server can't read it."
           >?</span>
         </div>
-        {passwordInvalid && <p className="error">Password must be 1-64 ASCII letters, digits or symbols</p>}
+        {passwordInvalid && <p className="error">Password must be 1-64 characters with no spaces</p>}
         <button
           className="primary"
           onClick={submit}
-          disabled={busy || passwordInvalid || (!file && !text)}
+          disabled={busy || expireInvalid || passwordInvalid || (!file && !text)}
         >
           {progress !== null ? `Uploading ${progress}%` : busy ? 'Sharing...' : 'Share'}
         </button>

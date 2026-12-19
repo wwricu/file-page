@@ -5,10 +5,8 @@ import { QRCodeSVG } from 'qrcode.react'
 
 export default function CreatedShareLink({
   baseUrl,
-  encrypted,
 }: {
   baseUrl: string
-  encrypted: boolean
 }) {
   const [shareUrl, setShareUrl] = useState(baseUrl)
   const [ready, setReady] = useState(false)
@@ -16,13 +14,12 @@ export default function CreatedShareLink({
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    const hash = encrypted ? window.location.hash : ''
-    setShareUrl(`${baseUrl}${hash}`)
+    setShareUrl(`${baseUrl}${window.location.hash}`)
     setReady(true)
     return () => {
       if (copyTimer.current !== null) clearTimeout(copyTimer.current)
     }
-  }, [baseUrl, encrypted])
+  }, [baseUrl])
 
   async function copyUrl() {
     await navigator.clipboard.writeText(shareUrl)
@@ -33,12 +30,10 @@ export default function CreatedShareLink({
 
   return (
     <>
-      <div className="link-row">
-        <input type="text" readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
-        <button type="button" onClick={copyUrl} disabled={!ready}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
+      <span className="share-url" title={shareUrl}>{shareUrl}</span>
+      <button className="primary" type="button" onClick={copyUrl} disabled={!ready}>
+        {copied ? 'Copied' : 'Copy link'}
+      </button>
       <div className="qr" data-ready={ready}>
         <QRCodeSVG value={shareUrl} size={160} />
       </div>

@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import { notFound } from 'next/navigation'
 import CreatedShareLink from './CreatedShareLink'
-import { fetchShareInfo } from '../share-info'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,9 +10,6 @@ export const metadata: Metadata = {
 
 export default async function CreatedSharePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params
-  const meta = await fetchShareInfo(key)
-  if (meta === null) notFound()
-
   const requestHeaders = await headers()
   const forwardedHost = requestHeaders.get('x-forwarded-host')?.split(',')[0].trim()
   const host = forwardedHost || requestHeaders.get('host')
@@ -24,13 +19,9 @@ export default async function CreatedSharePage({ params }: { params: Promise<{ k
 
   return (
     <main>
-      <div className="card">
-        <h1>Share created</h1>
-        <CreatedShareLink
-          baseUrl={`${origin}/s/${encodeURIComponent(key)}`}
-          encrypted={meta.encrypted}
-        />
-        <a className="primary" href="/" target="_blank" rel="noopener noreferrer">New share</a>
+      <div className="card created-card">
+        <CreatedShareLink baseUrl={`${origin}/s/${encodeURIComponent(key)}`} />
+        <a className="ghost" href="/" target="_blank" rel="noopener noreferrer">Create another share</a>
       </div>
     </main>
   )

@@ -1,11 +1,16 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { formatSize } from '@/format'
 import { decryptFile, decryptText } from '@/crypto'
+import type { ShareRead } from './share-read'
 
-interface ShareRead {
-  content: string | null
-  url: string | null
+const MISSING_KEY_ERROR = 'Missing decryption key — copy the full link including #.'
+
+function formatTime(value: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23', timeZone,
+  }).format(new Date(`${value}Z`))
 }
 
 function saveBlob(data: Blob, filename: string | null) {
@@ -19,107 +24,97 @@ function saveBlob(data: Blob, filename: string | null) {
 
 export default function ShareAction({
   action,
-  withPassword,
-  encrypted,
-  filename,
-  deleteOnRead,
-  autoOpen,
+  initialShare,
+  timeZone,
 }: {
   action: string
-  withPassword: boolean
-  encrypted: boolean
-  filename: string | null
-  deleteOnRead: boolean
-  autoOpen: boolean
+  initialShare: ShareRead | null
+  timeZone: string
 }) {
+  const [share, setShare] = useState(initialShare)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState<'open' | 'file' | null>(null)
   const [error, setError] = useState('')
-  const [opened, setOpened] = useState(false)
-  const [deleted, setDeleted] = useState(false)
-  const [text, setText] = useState('')
-  const [url, setUrl] = useState<string | null>(null)
+  const [text, setText] = useState(initialShare && !initialShare.encrypted ? initialShare.content ?? '' : '')
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    if (autoOpen) open().then()
-  }, [])
-
-  useEffect(() => () => {
-    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
-  }, [])
 
   function linkKey(): string {
     return window.location.hash.slice(1)
   }
 
-  async function request(): Promise<ShareRead | null> {
+  async function decryptContent(cipher: string, isEncrypted: boolean): Promise<string | null> {
+    if (!isEncrypted) return cipher
+    const key = linkKey()
+    if (!key) {
+      setError(MISSING_KEY_ERROR)
+      return null
+    }
     try {
-      const res = await fetch(action, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withPassword ? { password } : {}),
-      })
-      if (!res.ok) {
-        setError(res.status === 401 ? 'Wrong password'
-          : res.status === 404 ? 'This link is no longer available'
-          : `Request failed (${res.status})`)
-        return null
-      }
-      return await res.json()
+      return await decryptText(key, cipher)
     } catch {
-      setError('Network error, please retry')
+      setError('Failed to decrypt. Check that you copied the full link including #.')
       return null
     }
   }
 
-  async function open() {
-    if (busy || (withPassword && !password)) return
-    const key = encrypted ? linkKey() : ''
-    if (encrypted && !key) {
-      setError('The link is incomplete — the key after # is missing')
-      return
+  useEffect(() => {
+    if (initialShare?.encrypted && initialShare.content !== null) {
+      decryptContent(initialShare.content, true).then((plain) => plain !== null && setText(plain))
     }
+  }, [])
+
+  useEffect(() => {
+    if (share !== null) {
+      document.title = share.filename ?? 'Shared text'
+    }
+  }, [share])
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+  }, [])
+
+  async function open() {
+    if (busy || !password) return
     setBusy('open')
     setError('')
     try {
-      const payload = await request()
-      if (payload === null) return
-      if (payload.content === null && payload.url === null) {
-        setDeleted(true)
+      const res = await fetch(action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      }).catch(() => null)
+      if (res === null) {
+        setError('Network error. Please try again.')
         return
       }
-      let plainText = ''
-      if (payload.content !== null) {
-        if (encrypted) {
-          try {
-            plainText = await decryptText(key, payload.content)
-          } catch {
-            setError('Failed to decrypt the text. Check the full link, including the part after #.')
-            return
-          }
-        } else {
-          plainText = payload.content
-        }
+      if (!res.ok) {
+        setError(res.status === 401 ? 'Wrong password'
+          : res.status === 404 ? 'This link is no longer available'
+          : `Request failed (${res.status})`)
+        return
       }
-      setText(plainText)
-      setUrl(payload.url)
-      setOpened(true)
+      const payload: ShareRead = await res.json()
+      setShare(payload)
+      if (payload.content !== null) {
+        const plain = await decryptContent(payload.content, payload.encrypted)
+        if (plain !== null) setText(plain)
+      }
     } finally {
       setBusy(null)
     }
   }
 
   async function downloadFile() {
-    if (busy || url === null) return
+    if (busy || share === null || share.url === null) return
+    const {url, encrypted, filename} = share
     if (!encrypted) {
       window.location.assign(url)
       return
     }
     const key = linkKey()
     if (!key) {
-      setError('The link is incomplete — the key after # is missing')
+      setError(MISSING_KEY_ERROR)
       return
     }
     setBusy('file')
@@ -127,16 +122,16 @@ export default function ShareAction({
     try {
       const res = await fetch(url)
       if (!res.ok) {
-        setError('The download link has expired, reload the page')
+        setError('Download link expired — reload the page.')
         return
       }
       try {
         saveBlob(await decryptFile(key, res), filename)
       } catch {
-        setError('Failed to decrypt the file. Check the full link, including the part after #.')
+        setError('Failed to decrypt the file. Check that you copied the full link including #.')
       }
     } catch {
-      setError('Network error, please retry')
+      setError('Network error. Please try again.')
     } finally {
       setBusy(null)
     }
@@ -149,36 +144,56 @@ export default function ShareAction({
       if (copyTimer.current !== null) clearTimeout(copyTimer.current)
       copyTimer.current = setTimeout(() => setCopied(false), 2000)
     } catch {
-      setError('Could not copy the text. Select it manually instead.')
+      setError('Unable to copy. Select the text manually.')
     }
   }
 
-  return (
-    <div className="share-action">
-      {withPassword && !opened && !deleted && (
-        <label className="field">
-          Password
-          <input
-            type="password"
-            value={password}
-            maxLength={64}
-            autoFocus
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') open().then()
-            }}
-          />
-        </label>
-      )}
-      {deleted ? (
-        <p className="notice">This text has already been deleted</p>
-      ) : !opened ? (
-        <button className="primary" onClick={open} disabled={busy !== null || (withPassword && !password)}>
+  if (share === null) {
+    return (
+      <div className="share-action">
+        <input
+          type="password"
+          value={password}
+          maxLength={64}
+          placeholder="Password"
+          aria-label="Password"
+          autoFocus
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') open().then()
+          }}
+        />
+        <button className="primary" onClick={open} disabled={busy !== null || !password}>
           {busy === 'open' ? 'Loading...' : 'Open'}
         </button>
+        {error && <p className="error">{error}</p>}
+      </div>
+    )
+  }
+
+  const expired = share.expire_time !== null && new Date(`${share.expire_time}Z`) <= new Date()
+
+  return (
+    <div className="share-action">
+      <div className="share-meta">
+        <span>
+          {share.expire_time === null ? 'Never expires' : `Expires at ${formatTime(share.expire_time, timeZone)}${timeZone === 'UTC' ? ' UTC' : ''}`}
+        </span>
+        {share.encrypted && <span>End-to-end encrypted</span>}
+      </div>
+      {share.filename !== null && (
+        <div className="file-info">
+          <div className="filename">{share.filename}</div>
+          {share.size !== null && <div className="size">{formatSize(share.size)}</div>}
+        </div>
+      )}
+      {expired ? (
+        <p className="notice">This link has expired</p>
+      ) : share.filename === null && share.content === null ? (
+        <p className="notice">This text has been deleted</p>
       ) : (
         <>
-          {url !== null && (
+          {share.url !== null && (
             <button className="primary" onClick={downloadFile} disabled={busy !== null}>
               {busy === 'file' ? 'Loading...' : 'Download file'}
             </button>
@@ -187,8 +202,8 @@ export default function ShareAction({
             <section className="text-section">
               <pre className="text-body">{text}</pre>
               <button className="ghost" onClick={copyText}>{copied ? 'Copied' : 'Copy text'}</button>
-              {deleteOnRead && (
-                <p className="notice">This text will not be shown again. Copy it now.</p>
+              {share.delete_on_read && (
+                <p className="notice">You won't be able to view this again after leaving this page.</p>
               )}
             </section>
           )}

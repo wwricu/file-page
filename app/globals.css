@@ -35,7 +35,11 @@ main {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 28px;
+  padding: 24px;
+}
+
+.upload-card button.primary {
+  margin-top: 20px;
 }
 
 .card > :last-child {
@@ -47,11 +51,73 @@ main {
   margin: 0 0 20px;
 }
 
-label.field {
+.created-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.created-card .qr {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  align-self: center;
+}
+
+.field {
   display: block;
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.expire-row {
+  display: flex;
+  gap: 8px;
+}
+
+.expire-row input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+}
+
+.unit-toggle {
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.unit-toggle button {
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.unit-toggle button + button {
+  border-left: 1px solid var(--border);
+}
+
+.unit-toggle button.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.expire-row .unit-toggle:only-child {
+  flex: 1;
+}
+
+.expire-row .unit-toggle:only-child button {
+  flex: 1;
 }
 
 label.check {
@@ -60,7 +126,7 @@ label.check {
   gap: 8px;
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   cursor: pointer;
 }
 
@@ -73,7 +139,7 @@ label.check input {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .check-row label.check {
@@ -126,6 +192,7 @@ label.check input {
 
 input[type='text'],
 input[type='password'],
+input[type='number'],
 select,
 textarea {
   width: 100%;
@@ -140,8 +207,7 @@ textarea {
 
 textarea {
   font-family: inherit;
-  resize: vertical;
-  min-height: 140px;
+  resize: none;
 }
 
 input:focus,
@@ -153,17 +219,21 @@ textarea:focus {
 
 button.primary,
 a.primary {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  padding: 10px;
+  height: 40px;
+  padding: 0 12px;
+  font-family: inherit;
   font-size: 15px;
   font-weight: 500;
+  line-height: 1;
   color: #fff;
   background: var(--accent);
   border: none;
   border-radius: 8px;
   cursor: pointer;
-  margin-top: 8px;
   text-align: center;
   text-decoration: none;
 }
@@ -178,20 +248,26 @@ button.primary:disabled {
   cursor: not-allowed;
 }
 
-button.ghost {
-  display: block;
+.ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  padding: 9px 14px;
+  height: 40px;
+  padding: 0 14px;
+  font-family: inherit;
   font-size: 14px;
+  line-height: 1;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: #fff;
   cursor: pointer;
   text-align: center;
+  text-decoration: none;
 }
 
-button.ghost:hover {
+.ghost:hover {
   background: var(--bg);
 }
 
@@ -251,30 +327,16 @@ button.ghost:hover {
   transition: width 0.15s ease;
 }
 
-.link-row {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0;
-}
-
-.link-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-.link-row button {
-  flex-shrink: 0;
-  padding: 0 14px;
+.share-url {
+  padding: 9px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
-  border: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: all;
+  background: var(--bg);
   border-radius: 8px;
-  background: #fff;
-  cursor: pointer;
-}
-
-.link-row button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .qr {
@@ -287,47 +349,39 @@ button.ghost:hover {
   visibility: hidden;
 }
 
-.meta-list {
-  margin: 0 0 20px;
-  font-size: 14px;
-}
-
-.meta-list div {
+.share-meta {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.meta-list .k {
+  flex-direction: column;
+  gap: 2px;
   color: var(--muted);
-  flex-shrink: 0;
+  font-size: 13px;
 }
 
-.meta-list .v {
+.file-info .filename {
+  font-size: 16px;
+  font-weight: 500;
   word-break: break-all;
-  text-align: right;
 }
 
-.share-card {
-  padding-bottom: 20px;
+.file-info .size {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .share-action {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-.share-action label.field,
+.share-action > input {
+  margin-top: 0;
+}
+
+.share-action .field,
 .share-action .error,
 .share-action > .notice {
   margin: 0;
-}
-
-.share-action button.primary {
-  margin-top: 0;
 }
 
 .text-section {
@@ -341,9 +395,13 @@ button.ghost:hover {
   border-top: 1px solid var(--border);
 }
 
-.text-section .text-body,
+.text-section .text-body {
+  margin: 0;
+}
+
 .text-section .notice {
   margin: 0;
+  text-align: left;
 }
 
 .notice {
